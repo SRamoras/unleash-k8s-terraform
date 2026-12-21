@@ -1,0 +1,10 @@
+# AI usage log
+
+Running log used to write README section 9. One entry per piece of work.
+
+Tool: Claude Code (Claude Opus 5.5).
+
+| Date | Stage | What the AI did | What I checked / changed |
+|------|-------|-----------------|--------------------------|
+| 2026-12-21 | Setup | Drafted `TASKS.md`, `CLAUDE.md`, the README skeleton and `.gitignore` from the project and app briefs | Reviewed against the briefs; added the trainer's answers (resources must be justified, `minikube tunnel` accepted); confirmed Unleash specifics in the v8.4.0 source (migrate-only command, `UNLEASH_SECRET`, `SECURE_HEADERS`, `/ready` not checking the db, `workspace_dir` for remote state, migration Job not as a Helm hook) |
+| 2026-12-21 | Setup | Gave the commands to import upstream into `src/` and ran the copy, `git add -f` and the commit | Checked 7516 files tracked, same as upstream, and that the 4 upstream-ignored files are included |
