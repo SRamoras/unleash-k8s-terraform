@@ -1,0 +1,32 @@
+# Secrets
+.env
+*.pem
+*.key
+*.crt
+kubeconfig
+*.kubeconfig
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+crash.log
+crash.*.log
+*.tfplan
+# Secret tfvars (one per workspace). dev.tfvars / prod.tfvars (non-secret) ARE committed.
+*.secrets.tfvars
+!*.secrets.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# .terraform.lock.hcl IS committed
+
+# Node / build (only relevant outside src/)
+node_modules/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
