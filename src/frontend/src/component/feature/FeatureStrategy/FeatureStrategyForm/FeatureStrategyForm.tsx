@@ -1,0 +1,263 @@
+import type React from 'react';
+import { useState, type JSX } from 'react';
+import { useNavigate } from 'react-router';
+import { Button, styled, Box } from '@mui/material';
+import type { StrategyFormState } from 'interfaces/strategy';
+import { FeatureStrategyEnabled } from './FeatureStrategyEnabled/FeatureStrategyEnabled.tsx';
+import type { IFeatureToggle } from 'interfaces/featureToggle';
+import useUiConfig from 'hooks/api/getters/useUiConfig/useUiConfig';
+import { useUiFlag } from 'hooks/useUiFlag';
+import { STRATEGY_FORM_SUBMIT_ID } from 'utils/testIds';
+import PermissionButton from 'component/common/PermissionButton/PermissionButton';
+import type { IFormErrors } from 'hooks/useFormErrors';
+import { useStrategy } from 'hooks/api/getters/useStrategy/useStrategy';
+import { FeatureStrategyChangeRequestAlert } from './FeatureStrategyChangeRequestAlert/FeatureStrategyChangeRequestAlert.tsx';
+import {
+    FeatureStrategyProdGuard,
+    useFeatureStrategyProdGuard,
+} from '../FeatureStrategyProdGuard/FeatureStrategyProdGuard.tsx';
+import { formatFeaturePath } from '../FeatureStrategyEdit/FeatureStrategyEdit.tsx';
+import { useChangeRequestInReviewWarning } from 'hooks/useChangeRequestInReviewWarning';
+import { usePendingChangeRequests } from 'hooks/api/getters/usePendingChangeRequests/usePendingChangeRequests';
+import { useTracking } from 'hooks/useTracking';
+import type { Tracking } from 'utils/trackingEvents';
+import { UpgradeChangeRequests } from '../../FeatureView/FeatureOverview/FeatureOverviewEnvironments/FeatureOverviewEnvironment/UpgradeChangeRequests/UpgradeChangeRequests.tsx';
+import { StrategyFormBodySelector } from './StrategyFormBodySelector.tsx';
+import { FormFocusProvider } from './formFocus.tsx';
+import { useStrategyFormValidation } from './useStrategyFormValidation.ts';
+import { IncompleteConstraintsNote } from './IncompleteConstraintsNote.tsx';
+
+export interface IFeatureStrategyFormProps<T extends StrategyFormState> {
+    feature: IFeatureToggle;
+    environmentId: string;
+    permission: string;
+    onSubmit: () => void;
+    onCancel?: () => void;
+    loading: boolean;
+    changeRequestsEnabled: boolean;
+    strategy: T;
+    setStrategy: React.Dispatch<React.SetStateAction<T>>;
+    errors: IFormErrors;
+    canRenamePreexistingVariants?: boolean;
+    Limit?: JSX.Element;
+    disabled?: boolean;
+    tracking?: Tracking;
+    variantsNotice?: React.ReactNode;
+}
+
+const StyledAlertBox = styled(Box)(({ theme }) => ({
+    paddingLeft: theme.spacing(6),
+    paddingRight: theme.spacing(6),
+    '& > *': {
+        marginTop: theme.spacing(2),
+        marginBottom: theme.spacing(2),
+    },
+}));
+
+export const FeatureStrategyForm = <T extends StrategyFormState>({
+    feature,
+    environmentId,
+    permission,
+    onSubmit,
+    onCancel,
+    loading,
+    strategy,
+    setStrategy,
+    errors,
+    changeRequestsEnabled,
+    canRenamePreexistingVariants,
+    Limit,
+    disabled,
+    tracking,
+    variantsNotice,
+}: IFeatureStrategyFormProps<T>) => {
+    const trackStrategyForm = useTracking(tracking);
+    const singlePageStrategyForm = useUiFlag('singlePageStrategyForm');
+    const [showProdGuard, setShowProdGuard] = useState(false);
+    const enableProdGuard = useFeatureStrategyProdGuard(feature, environmentId);
+    const { strategyDefinition } = useStrategy(strategy.name);
+    const {
+        focusRegistry,
+        failedVariantsSubmit,
+        payloadSchemaMismatch,
+        clearFailedVariantsSubmit,
+        validateParameter,
+        formIsValid,
+        validatingOnServer,
+        legacyFormHasBlockingErrors,
+    } = useStrategyFormValidation({
+        strategy,
+        strategyDefinition,
+        errors,
+        strategyFormType: 'featureEnvironmentStrategy',
+        payloadSchemaTarget: feature.payloadSchema
+            ? { project: feature.project, feature: feature.name }
+            : undefined,
+    });
+
+    const foundEnvironment = feature.environments.find(
+        (environment) => environment.name === environmentId,
+    );
+
+    const { data } = usePendingChangeRequests(feature.project);
+    const {
+        changeRequestInReviewOrApproved,
+        alert: changeRequestInReviewOrApprovedAlert,
+    } = useChangeRequestInReviewWarning(data);
+
+    const hasChangeRequestInReviewForEnvironment =
+        changeRequestInReviewOrApproved(environmentId || '');
+
+    const changeRequestButtonText = hasChangeRequestInReviewForEnvironment
+        ? 'Add to existing change request'
+        : 'Add change to draft';
+
+    const { isOss } = useUiConfig();
+    const showChangeRequestUpgrade =
+        foundEnvironment?.type === 'production' && isOss();
+
+    const navigate = useNavigate();
+
+    const envIsEnabled =
+        feature.environments.find((environment) => {
+            return environment.name === environmentId;
+        })?.enabled ?? false;
+    const environmentDisabledText = envIsEnabled
+        ? null
+        : `This flag is disabled in ${environmentId}, so changes won't take effect until you enable the environment.`;
+
+    const { error: uiConfigError, loading: uiConfigLoading } = useUiConfig();
+
+    if (uiConfigError) {
+        throw uiConfigError;
+    }
+
+    if (uiConfigLoading || !strategyDefinition) {
+        return null;
+    }
+
+    const onCancelWithTracking = () => {
+        trackStrategyForm('dismissed', { method: 'cancel-button' });
+
+        if (onCancel) {
+            onCancel();
+        } else {
+            navigate(formatFeaturePath(feature.project, feature.name));
+        }
+    };
+
+    const onSubmitWithValidation = async () => {
+        if (!(await formIsValid())) {
+            trackStrategyForm.validationFailed();
+            return;
+        }
+
+        if (enableProdGuard && !changeRequestsEnabled) {
+            setShowProdGuard(true);
+        } else {
+            onSubmit();
+        }
+    };
+
+    const changeRequestAlert = hasChangeRequestInReviewForEnvironment ? (
+        changeRequestInReviewOrApprovedAlert
+    ) : changeRequestsEnabled ? (
+        <FeatureStrategyChangeRequestAlert environment={environmentId} />
+    ) : null;
+
+    const alertContent = () => {
+        if (!changeRequestAlert) return null;
+        if (singlePageStrategyForm) return changeRequestAlert;
+
+        return <StyledAlertBox>{changeRequestAlert}</StyledAlertBox>;
+    };
+
+    const statusContent = () => {
+        if (changeRequestsEnabled) return null;
+        if (singlePageStrategyForm) return environmentDisabledText;
+
+        return (
+            <FeatureStrategyEnabled
+                projectId={feature.project}
+                featureId={feature.name}
+                environmentId={environmentId}
+            />
+        );
+    };
+
+    return (
+        <FormFocusProvider registry={focusRegistry}>
+            <StrategyFormBodySelector
+                strategy={strategy}
+                setStrategy={setStrategy}
+                strategyDefinition={strategyDefinition}
+                errors={errors}
+                failedVariantsSubmit={failedVariantsSubmit}
+                payloadSchemaMismatch={payloadSchemaMismatch}
+                clearFailedVariantsSubmit={clearFailedVariantsSubmit}
+                validateParameter={validateParameter}
+                canRenamePreexistingVariants={canRenamePreexistingVariants}
+                payloadSchema={feature.payloadSchema}
+                variantsNotice={variantsNotice}
+                alertContent={alertContent()}
+                allowEnableDisable
+                statusContent={statusContent()}
+                onSubmit={onSubmitWithValidation}
+                beforeFooter={
+                    <>
+                        <Box
+                            sx={{
+                                flex: 1,
+                                display: 'flex',
+                                alignItems: 'flex-end',
+                                ':empty': { display: 'none' },
+                            }}
+                        >
+                            {Limit}
+                        </Box>
+
+                        {showChangeRequestUpgrade ? (
+                            <UpgradeChangeRequests />
+                        ) : null}
+                    </>
+                }
+            >
+                <IncompleteConstraintsNote constraints={strategy.constraints} />
+                <Button
+                    type='button'
+                    color='primary'
+                    onClick={onCancelWithTracking}
+                    disabled={loading}
+                >
+                    Cancel
+                </Button>
+                <PermissionButton
+                    permission={permission}
+                    projectId={feature.project}
+                    environmentId={environmentId}
+                    variant='contained'
+                    color='primary'
+                    type='submit'
+                    disabled={
+                        disabled ||
+                        loading ||
+                        validatingOnServer ||
+                        legacyFormHasBlockingErrors
+                    }
+                    data-testid={STRATEGY_FORM_SUBMIT_ID}
+                >
+                    {changeRequestsEnabled
+                        ? changeRequestButtonText
+                        : 'Save strategy'}
+                </PermissionButton>
+                <FeatureStrategyProdGuard
+                    open={showProdGuard}
+                    onClose={() => setShowProdGuard(false)}
+                    onClick={onSubmit}
+                    loading={loading}
+                    label='Save strategy'
+                />
+            </StrategyFormBodySelector>
+        </FormFocusProvider>
+    );
+};

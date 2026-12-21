@@ -1,0 +1,25 @@
+export type JsonSchemaProperty = Record<string, unknown> & {
+    type?: string | string[];
+    title?: string;
+    description?: string;
+    enum?: Array<string | number | null>;
+    const?: unknown;
+    default?: unknown;
+    examples?: unknown;
+    properties?: Record<string, JsonSchemaProperty>;
+    additionalProperties?: boolean | JsonSchemaProperty;
+    required?: string[];
+    maxProperties?: number;
+    oneOf?: JsonSchemaProperty[];
+    anyOf?: JsonSchemaProperty[];
+    readOnly?: boolean;
+    minimum?: number;
+    maximum?: number;
+    multipleOf?: number;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+    format?: string;
+    items?: JsonSchemaProperty;
+    maxItems?: number;
+};

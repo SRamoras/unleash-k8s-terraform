@@ -1,0 +1,172 @@
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import type { IConstraint } from 'interfaces/strategy';
+import {
+    type EditableConstraint,
+    fromIConstraint,
+    invertedToggleDisabled,
+    isMultiValueConstraint,
+    toIConstraint,
+} from './editable-constraint-type.ts';
+import type {
+    ILegalValue,
+    IUnleashContextDefinition,
+} from 'interfaces/context';
+import {
+    createConstraintReducer,
+    type ConstraintUpdateAction,
+} from './constraint-reducer.ts';
+import {
+    constraintValidator,
+    type ConstraintValidationResult,
+} from './constraint-validator.ts';
+import {
+    deletedLegalValuesOf,
+    getInvalidLegalValues,
+    withoutDeletedLegalValues,
+} from './legal-value-functions.ts';
+import { useAssignableUnleashContext } from 'hooks/api/getters/useUnleashContext/useAssignableUnleashContext.ts';
+import { useUiFlag } from 'hooks/useUiFlag';
+
+const resolveContextDefinition = (
+    context: IUnleashContextDefinition[],
+    contextName: string,
+): IUnleashContextDefinition => {
+    const definition = context.find(
+        (contextDef) => contextDef.name === contextName,
+    );
+
+    return (
+        definition || {
+            name: '',
+            description: '',
+            createdAt: '',
+            sortOrder: 1,
+            stickiness: false,
+        }
+    );
+};
+
+export type LegalValueData = {
+    legalValues: ILegalValue[];
+    remainingLegalValues: ILegalValue[];
+    deletedLegalValues?: Set<string>;
+    invalidLegalValues?: Set<string>;
+};
+
+type EditableConstraintState = {
+    updateConstraint: (action: ConstraintUpdateAction) => void;
+    validator: (...values: string[]) => ConstraintValidationResult;
+    legalValueData?: LegalValueData;
+    constraint: EditableConstraint;
+    selectedValues: Set<string>;
+    invertedDisabled: boolean;
+};
+
+export const useEditableConstraint = (
+    constraint: IConstraint,
+    onUpdate: (constraint: IConstraint) => void,
+): EditableConstraintState => {
+    const { context } = useAssignableUnleashContext();
+    const reducer = createConstraintReducer(context);
+    const [localConstraint, updateConstraint] = useReducer(
+        reducer,
+        constraint,
+        fromIConstraint,
+    );
+
+    const onUpdateRef = useRef(onUpdate);
+    useLayoutEffect(() => {
+        onUpdateRef.current = onUpdate;
+    });
+
+    const contextDefinition = useMemo(
+        () => resolveContextDefinition(context, localConstraint.contextName),
+        [context, localConstraint.contextName],
+    );
+
+    const semverBuildMetadata = useUiFlag('semverBuildMetadata');
+
+    const baseValidator = useMemo(
+        () =>
+            constraintValidator(localConstraint.operator, {
+                semverBuildMetadata,
+            }),
+        [localConstraint.operator, semverBuildMetadata],
+    );
+
+    const validator = (...values: string[]) => {
+        if (
+            isMultiValueConstraint(localConstraint) &&
+            values.every((value) => localConstraint.values.has(value))
+        ) {
+            if (values.length === 1) {
+                return [false, `${values[0]} is already added.`];
+            }
+            return [false, `All the values are already added`];
+        }
+        return baseValidator(...values);
+    };
+
+    const invalidLegalValues = useMemo(() => {
+        if (contextDefinition.legalValues?.length) {
+            return getInvalidLegalValues(
+                (value) => baseValidator(value)[0],
+                contextDefinition.legalValues,
+            );
+        }
+        return undefined;
+    }, [baseValidator, contextDefinition.legalValues]);
+
+    const selectedValues = useMemo(
+        () =>
+            isMultiValueConstraint(localConstraint)
+                ? localConstraint.values
+                : new Set(localConstraint.value ? [localConstraint.value] : []),
+        [localConstraint],
+    );
+
+    const deletedLegalValues = useMemo(
+        () => deletedLegalValuesOf(context, localConstraint),
+        [context, localConstraint],
+    );
+
+    useEffect(() => {
+        onUpdateRef.current(
+            toIConstraint(
+                withoutDeletedLegalValues(localConstraint, deletedLegalValues),
+            ),
+        );
+    }, [localConstraint, deletedLegalValues]);
+
+    const legalValueData = useMemo(
+        () =>
+            contextDefinition.legalValues?.length
+                ? {
+                      legalValues: contextDefinition.legalValues,
+                      remainingLegalValues:
+                          contextDefinition.legalValues.filter(
+                              (legal) => !selectedValues.has(legal.value),
+                          ),
+                      invalidLegalValues,
+                      deletedLegalValues,
+                  }
+                : undefined,
+        [
+            contextDefinition.legalValues,
+            selectedValues,
+            invalidLegalValues,
+            deletedLegalValues,
+        ],
+    );
+
+    const invertedDisabled = invertedToggleDisabled(localConstraint);
+
+    return {
+        updateConstraint,
+        constraint: localConstraint,
+        validator,
+        legalValueData,
+        selectedValues,
+        invertedDisabled,
+    } as EditableConstraintState;
+};

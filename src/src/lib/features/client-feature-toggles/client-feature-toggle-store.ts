@@ -1,0 +1,288 @@
+import metricsHelper from '../../util/metrics-helper.js';
+import { DB_TIME } from '../../metric-events.js';
+import type { Logger } from '../../logger.js';
+import type {
+    IFeatureToggleClient,
+    IFeatureToggleClientStore,
+    IFeatureToggleQuery,
+    IFlagResolver,
+    IStrategyConfig,
+    IUnleashConfig,
+    PartialDeep,
+} from '../../types/index.js';
+import {
+    ALL_PROJECTS,
+    DEFAULT_ENV,
+    ensureStringValue,
+    mapValues,
+} from '../../util/index.js';
+import type EventEmitter from 'events';
+import FeatureToggleStore from '../feature-toggle/feature-toggle-store.js';
+import type { Db } from '../../db/db.js';
+import { sortStrategies } from '../../util/sortStrategies.js';
+
+type RequestType = 'client' | 'playground' | 'frontend';
+
+export default class FeatureToggleClientStore
+    implements IFeatureToggleClientStore
+{
+    private db: Db;
+
+    private logger: Logger;
+
+    private timer: Function;
+
+    private flagResolver: IFlagResolver;
+
+    constructor(
+        db: Db,
+        eventBus: EventEmitter,
+        {
+            getLogger,
+            flagResolver,
+        }: Pick<IUnleashConfig, 'getLogger' | 'flagResolver'>,
+    ) {
+        this.db = db;
+        this.logger = getLogger('feature-toggle-client-store.ts');
+        this.timer = (action) =>
+            metricsHelper.wrapTimer(eventBus, DB_TIME, {
+                store: 'client-feature-toggle',
+                action,
+            });
+        this.flagResolver = flagResolver;
+    }
+
+    private async getAll(
+        requestType: RequestType,
+        featureQuery?: IFeatureToggleQuery,
+    ): Promise<IFeatureToggleClient[]> {
+        const isPlayground = requestType === 'playground';
+        const environment = featureQuery?.environment || DEFAULT_ENV;
+        const stopTimer = this.timer(`getAllBy${requestType}`);
+        const selectColumns = [
+            'features.name as name',
+            'features.type as type',
+            'features.project as project',
+            'features.impression_data as impression_data',
+            ...(requestType === 'client'
+                ? []
+                : [
+                      'features.description as description',
+                      'features.stale as stale',
+                      'features.last_seen_at as last_seen_at',
+                  ]),
+            'fe.variants as variants',
+            'fe.last_seen_at as env_last_seen_at',
+            'fe.enabled as enabled',
+            'fe.environment as environment',
+            'fs.id as strategy_id',
+            'fs.strategy_name as strategy_name',
+            'fs.title as strategy_title',
+            'fs.disabled as strategy_disabled',
+            'fs.parameters as parameters',
+            'fs.constraints as constraints',
+            'fs.sort_order as sort_order',
+            'fs.milestone_id as milestone_id',
+            'fs.variants as strategy_variants',
+            'segments.id as segment_id',
+            'segments.constraints as segment_constraints',
+            'df.parent as parent',
+            'df.variants as parent_variants',
+            'df.enabled as parent_enabled',
+        ];
+
+        let query = this.db('features')
+            .modify(FeatureToggleStore.filterByArchived, false)
+            .leftJoin(
+                this.db('feature_strategies')
+                    .select('*')
+                    .where({ environment })
+                    .as('fs'),
+                'fs.feature_name',
+                'features.name',
+            )
+            .leftJoin(
+                this.db('feature_environments')
+                    .select(
+                        'feature_name',
+                        'enabled',
+                        'environment',
+                        'variants',
+                        'last_seen_at',
+                    )
+                    .where({ environment })
+                    .as('fe'),
+                'fe.feature_name',
+                'features.name',
+            )
+            .leftJoin(
+                'feature_strategy_segment as fss',
+                `fss.feature_strategy_id`,
+                `fs.id`,
+            )
+            .leftJoin('segments', `segments.id`, `fss.segment_id`)
+            .leftJoin('dependent_features as df', 'df.child', 'features.name')
+            .select(selectColumns);
+
+        if (featureQuery) {
+            if (featureQuery.tag) {
+                const tagQuery = this.db
+                    .from('feature_tag')
+                    .select('feature_name')
+                    .whereIn(['tag_type', 'tag_value'], featureQuery.tag);
+                query = query.whereIn('features.name', tagQuery);
+            }
+            if (
+                featureQuery.project &&
+                !featureQuery.project.includes(ALL_PROJECTS)
+            ) {
+                query = query.whereIn('project', featureQuery.project);
+            }
+            if (featureQuery.namePrefix) {
+                query = query.where(
+                    'features.name',
+                    'like',
+                    `${featureQuery.namePrefix}%`,
+                );
+            }
+        }
+        const rows = await query;
+        stopTimer();
+
+        const featureToggles = rows.reduce((acc, r) => {
+            const feature: PartialDeep<IFeatureToggleClient> = acc[r.name] ?? {
+                strategies: [],
+            };
+            if (this.isUnseenStrategyRow(feature, r) && !r.strategy_disabled) {
+                feature.strategies?.push(this.rowToStrategy(r));
+            }
+            if (featureQuery?.inlineSegmentConstraints && r.segment_id) {
+                this.addSegmentToStrategy(feature, r);
+            } else if (
+                !featureQuery?.inlineSegmentConstraints &&
+                r.segment_id
+            ) {
+                this.addSegmentIdsToStrategy(feature, r);
+            }
+            if (r.parent) {
+                feature.dependencies = feature.dependencies || [];
+                feature.dependencies.push({
+                    feature: r.parent,
+                    enabled: r.parent_enabled,
+                    ...(r.parent_enabled
+                        ? { variants: r.parent_variants }
+                        : {}),
+                });
+            }
+            feature.impressionData = r.impression_data;
+            feature.enabled = !!r.enabled;
+            feature.name = r.name;
+            feature.description = r.description;
+            feature.project = r.project;
+            feature.stale = r.stale;
+            feature.type = r.type;
+            feature.lastSeenAt = r.last_seen_at;
+            feature.variants = r.variants || [];
+            feature.project = r.project;
+
+            acc[r.name] = feature;
+            return acc;
+        }, Object.create<Record<string, PartialDeep<IFeatureToggleClient>>>(
+            null,
+        ));
+
+        const features: IFeatureToggleClient[] = Object.values(featureToggles);
+
+        // strip away unwanted properties
+        const cleanedFeatures = features.map(({ strategies, ...rest }) => ({
+            ...rest,
+            strategies: strategies
+                ?.sort(sortStrategies)
+                .map(({ id, title, sortOrder, milestoneId, ...strategy }) => ({
+                    ...strategy,
+                    ...(strategy.segments
+                        ? {
+                              segments: [...strategy.segments].sort(
+                                  (a, b) => a - b,
+                              ),
+                          }
+                        : {}),
+
+                    ...(isPlayground && title ? { title } : {}),
+
+                    // We should not send strategy IDs from the client API,
+                    // as this breaks old versions of the Go SDK (at least).
+                    ...(isPlayground ? { id } : {}),
+                })),
+        }));
+
+        return cleanedFeatures;
+    }
+
+    private rowToStrategy(row: Record<string, any>): IStrategyConfig {
+        const strategy: IStrategyConfig = {
+            id: row.strategy_id,
+            name: row.strategy_name,
+            title: row.strategy_title,
+            constraints: row.constraints || [],
+            parameters: mapValues(row.parameters || {}, ensureStringValue),
+            sortOrder: row.sort_order,
+            milestoneId: row.milestone_id,
+        };
+        strategy.variants = row.strategy_variants || [];
+        return strategy;
+    }
+
+    private isUnseenStrategyRow(
+        feature: PartialDeep<IFeatureToggleClient>,
+        row: Record<string, any>,
+    ): boolean {
+        return (
+            row.strategy_id &&
+            !feature.strategies?.find((s) => s?.id === row.strategy_id)
+        );
+    }
+
+    private addSegmentToStrategy(
+        feature: PartialDeep<IFeatureToggleClient>,
+        row: Record<string, any>,
+    ) {
+        feature.strategies
+            ?.find((s) => s?.id === row.strategy_id)
+            ?.constraints?.push(...row.segment_constraints);
+    }
+
+    private addSegmentIdsToStrategy(
+        feature: PartialDeep<IFeatureToggleClient>,
+        row: Record<string, any>,
+    ) {
+        const strategy = feature.strategies?.find(
+            (s) => s?.id === row.strategy_id,
+        );
+        if (!strategy) {
+            return;
+        }
+        if (!strategy.segments) {
+            strategy.segments = [];
+        }
+        strategy.segments.push(row.segment_id);
+    }
+
+    async getClient(
+        featureQuery?: IFeatureToggleQuery,
+    ): Promise<IFeatureToggleClient[]> {
+        return this.getAll('client', featureQuery);
+    }
+
+    async getFrontendApiClient(
+        featureQuery?: IFeatureToggleQuery,
+    ): Promise<IFeatureToggleClient[]> {
+        return this.getAll('frontend', featureQuery);
+    }
+
+    async getPlayground(
+        featureQuery?: IFeatureToggleQuery,
+    ): Promise<IFeatureToggleClient[]> {
+        return this.getAll('playground', featureQuery);
+    }
+}

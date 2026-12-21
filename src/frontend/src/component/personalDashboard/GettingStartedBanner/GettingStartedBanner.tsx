@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { Button, Stack, Tooltip, Typography } from '@mui/material';
+import Check from '@mui/icons-material/Check';
+import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import { Link } from 'react-router';
+import copy from 'copy-to-clipboard';
+import useToast from 'hooks/useToast';
+import { useTracking } from 'hooks/useTracking';
+import { getSetupPrompt, type SetupPromptContext } from './getSetupPrompt.ts';
+import { OnboardingBanner } from '../OnboardingBanner.tsx';
+import {
+    viewOnboardingWidgetTracking,
+    selectOnboardingSetupTracking,
+} from '../personalDashboardTracking.ts';
+
+interface GettingStartedBannerProps {
+    instanceUrl: string;
+    projectId: string;
+    promptContext?: SetupPromptContext;
+}
+
+export const GettingStartedBanner = ({
+    instanceUrl,
+    projectId,
+    promptContext,
+}: GettingStartedBannerProps) => {
+    const { setToastData } = useToast();
+    const [copied, setCopied] = useState(false);
+    useEffect(() => {
+        if (!copied) {
+            return;
+        }
+        const timeout = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timeout);
+    }, [copied]);
+    const trackingProps = {
+        widget: 'getting-started',
+    };
+    const trackView = useTracking({
+        ...viewOnboardingWidgetTracking,
+        props: trackingProps,
+    });
+    useEffect(() => {
+        trackView('succeeded');
+    }, [trackView]);
+    const trackSelectSetup = useTracking({
+        ...selectOnboardingSetupTracking,
+        props: trackingProps,
+    });
+
+    const copySetupPrompt = () => {
+        if (copy(getSetupPrompt(instanceUrl, projectId, promptContext))) {
+            setCopied(true);
+            trackSelectSetup('succeeded', { method: 'ai-prompt' });
+            setToastData({
+                type: 'success',
+                text: 'Setup prompt copied. Paste it into your coding agent.',
+            });
+        } else {
+            setCopied(false);
+            trackSelectSetup('failed', {
+                method: 'ai-prompt',
+                failedOn: 'clipboard',
+            });
+            setToastData({
+                type: 'error',
+                text: 'Could not copy the setup prompt. Please try again.',
+            });
+        }
+    };
+
+    return (
+        <OnboardingBanner title='Create and connect your first flag'>
+            <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ maxWidth: '70ch' }}
+            >
+                Let your AI coding agent connect Unleash to your application or
+                build a demo. Copy the prompt and paste it into an agent with
+                access to your local files.
+            </Typography>
+            <Stack
+                direction='row'
+                useFlexGap
+                spacing={2}
+                sx={{ flexWrap: 'wrap', mt: 1 }}
+            >
+                <Tooltip
+                    title={copied ? 'Copied!' : ''}
+                    open={copied}
+                    describeChild
+                    arrow
+                >
+                    <Button
+                        variant='contained'
+                        endIcon={copied ? <Check /> : <ContentCopyOutlined />}
+                        onClick={copySetupPrompt}
+                    >
+                        Copy setup prompt
+                    </Button>
+                </Tooltip>
+                <Button
+                    onClick={() =>
+                        trackSelectSetup('succeeded', { method: 'manual' })
+                    }
+                    component={Link}
+                    nativeButton={false}
+                    to={`/projects/${encodeURIComponent(projectId)}?create=true`}
+                    variant='outlined'
+                    endIcon={<ArrowForward />}
+                >
+                    Create flag manually
+                </Button>
+            </Stack>
+        </OnboardingBanner>
+    );
+};
