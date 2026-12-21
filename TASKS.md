@@ -23,14 +23,14 @@ Regras sempre ativas:
 
 ## 0. Setup do repositório
 
-- [ ] Repositório GitHub **público** novo (não o fork do enunciado)
+- [x] Repositório GitHub **público** novo (não o fork do enunciado)
 - [x] Copiar Unleash `v8.4.0` (`57bd8f062cb0848efcf550ae84deacba3dd5a1cd`) para `src/`, sem `.git`, mantendo `LICENSE`
 - [x] **`git add -f src/`** logo a seguir à cópia, antes de qualquer install ou build: os `.gitignore` do upstream apanham 4 ficheiros que fazem parte do código, incluindo `frontend/src/openapi/index.ts`, sem o qual o frontend não compila num clone limpo
 - [x] Confirmar que não falta nada: `git ls-files src | wc -l` → **7516**
 - [x] Commit **isolado** só com `src/`, mensagem com URL upstream + commit
 - [x] `.gitignore`, `README.md` esqueleto com o layout (as pastas criam-se à medida das tasks)
 - [x] Confirmar que o `.gitignore` da raiz não exclui nada de `src/` nem os `.example`
-- [ ] Criar `docs/AI_USAGE.md` (ferramenta, para quê, o que foi alterado)
+- [x] Criar `docs/AI_USAGE.md` (ferramenta, para quê, o que foi alterado)
 - [ ] Ler o código relevante: `Dockerfile` upstream, `src/lib/app.ts`, `frontend/src/utils/formatPath.ts`, config de DB/migrations (`src/lib/create-config.ts`, `src/migrator.ts`, scripts do `package.json`)
 - [ ] Perceber os comandos já identificados no CLAUDE.md: correr **só** as migrations, verificar se há migrations pendentes, arrancar o servidor (`node dist/server.js`)
 
