@@ -31,8 +31,8 @@ Regras sempre ativas:
 - [x] `.gitignore`, `README.md` esqueleto com o layout (as pastas criam-se à medida das tasks)
 - [x] Confirmar que o `.gitignore` da raiz não exclui nada de `src/` nem os `.example`
 - [x] Criar `docs/AI_USAGE.md` (ferramenta, para quê, o que foi alterado)
-- [ ] Ler o código relevante: `Dockerfile` upstream, `src/lib/app.ts`, `frontend/src/utils/formatPath.ts`, config de DB/migrations (`src/lib/create-config.ts`, `src/migrator.ts`, scripts do `package.json`)
-- [ ] Perceber os comandos já identificados no CLAUDE.md: correr **só** as migrations, verificar se há migrations pendentes, arrancar o servidor (`node dist/server.js`)
+- [x] Ler o código relevante: `Dockerfile` upstream, `src/lib/app.ts`, `frontend/src/utils/formatPath.ts`, config de DB/migrations (`src/lib/create-config.ts`, `src/migrator.ts`, scripts do `package.json`)
+- [x] Perceber os comandos já identificados no CLAUDE.md: correr **só** as migrations, verificar se há migrations pendentes, arrancar o servidor (`node dist/server.js`)
 
 ## 1. Imagens — 3 pts
 
