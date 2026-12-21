@@ -1,0 +1,58 @@
+# Unleash on Kubernetes with Terraform
+
+## Repository layout
+
+```
+README.md
+.env.example          Compose credentials template (.env is not committed)
+compose.yaml          local run: db + api + frontend
+trivy-api.txt         Trivy report of the api image
+trivy-frontend.txt    Trivy report of the frontend image
+src/                  upstream Unleash at the pinned commit; build context of both images
+src/.dockerignore     shared .dockerignore
+api/Dockerfile
+frontend/Dockerfile
+scripts/load-image.sh minikube image load <image> into a profile
+infra/cluster/        Terraform: the minikube cluster
+infra/platform/       Terraform: namespace, Envoy Gateway, images and the application
+chart/                optional: own Helm chart of the application
+docs/                 project and application briefs
+```
+
+## 1. Application
+
+_TODO: what Unleash is, component diagram with ports and dependencies._
+
+Upstream: https://github.com/Unleash/unleash — tag `v8.4.0`, commit `57bd8f062cb0848efcf550ae84deacba3dd5a1cd`.
+
+## 2. Prerequisites
+
+_TODO: tools and versions (Docker, Terraform, minikube, kubectl, Trivy)._
+
+## 3. Build
+
+_TODO: build commands. Trivy version and scan date._
+
+## 4. Run locally
+
+_TODO: `cp .env.example .env`, `docker compose up`._
+
+## 5. Deploy
+
+_TODO: exact commands for `dev` and `prod`, including creating `.env` and `.tfvars` from their `.example`._
+
+## 6. Verify
+
+_TODO: "It works when" check in each environment, with evidence._
+
+## 7. Clean up
+
+_TODO: `terraform destroy` in `infra/platform/`, then `infra/cluster/`._
+
+## 8. Design decisions
+
+_TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod, upstream changes._
+
+## 9. AI usage
+
+_TODO: tool, what it was used for, what was changed._
