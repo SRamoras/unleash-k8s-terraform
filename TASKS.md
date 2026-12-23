@@ -49,15 +49,15 @@ Regras sempre ativas:
   - [x] já existe no upstream, em formato allow-list (`*` seguido de `!src`, `!frontend`, …): acrescentar as exclusões **no fim** e com `**/` (ex. `**/*.pem`), porque a última regra ganha
   - [x] confirmar que `patches/`, `frontend/index.html` e `frontend/public/` continuam no contexto
   - [x] commit próprio + Design decisions
-- [ ] `api/Dockerfile`
-  - [ ] multi-stage: `pnpm install` → `pnpm prepare:backend` → `pnpm prune --prod` → stage final só com `dist/` + `node_modules` prod + `package.json` + os dois ficheiros do frontend abaixo
-  - [ ] dependências (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `frontend/package.json`) copiadas e instaladas **antes** do código (cache de layers)
-  - [ ] install com `--frozen-lockfile --ignore-scripts` (sem isto, o script `prepare` tenta fazer o build completo antes de haver código); prune com `CI=true` e `--ignore-scripts`
-  - [ ] base pequena com tag fixa (ex. `node:24.22.1-alpine3.23`, a do upstream; aceita ≥ 22), pnpm com versão fixa (corepack)
-  - [ ] `USER 1000` (numérico), não `node`; ficheiros com owner certo
-  - [ ] `EXPOSE 4242`, `CMD` em forma exec
-  - [ ] resolver o arranque do frontend embutido, sem mexer no upstream: copiar `frontend/index.html` e `frontend/public/favicon.ico` (os do código-fonte, não os do build) para `<workdir>/frontend/build/`
-  - [ ] nenhum segredo em nenhuma layer (`docker history` limpo)
+- [x] `api/Dockerfile`
+  - [x] multi-stage: `pnpm install` → `pnpm prepare:backend` → `pnpm prune --prod` → stage final só com `dist/` + `node_modules` prod + `package.json` + os dois ficheiros do frontend abaixo
+  - [x] dependências (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `frontend/package.json`) copiadas e instaladas **antes** do código (cache de layers)
+  - [x] install com `--frozen-lockfile --ignore-scripts` (sem isto, o script `prepare` tenta fazer o build completo antes de haver código); prune com `CI=true` e `--ignore-scripts`
+  - [x] base pequena com tag fixa (ex. `node:24.22.1-alpine3.23`, a do upstream; aceita ≥ 22), pnpm com versão fixa (corepack)
+  - [x] `USER 1000` (numérico), não `node`; ficheiros com owner certo
+  - [x] `EXPOSE 4242`, `CMD` em forma exec
+  - [x] resolver o arranque do frontend embutido, sem mexer no upstream: copiar `frontend/index.html` e `frontend/public/favicon.ico` (os do código-fonte, não os do build) para `<workdir>/frontend/build/`
+  - [x] nenhum segredo em nenhuma layer (`docker history` limpo)
 - [ ] `frontend/Dockerfile`
   - [ ] stage build: Vite com pnpm (deps antes do código, com os mesmos ficheiros e `--ignore-scripts`)
   - [ ] em Alpine, `apk add grep`: o build corre `check-imports.rc`, que usa `grep --include`
