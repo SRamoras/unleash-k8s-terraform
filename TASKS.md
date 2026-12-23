@@ -58,15 +58,15 @@ Regras sempre ativas:
   - [x] `EXPOSE 4242`, `CMD` em forma exec
   - [x] resolver o arranque do frontend embutido, sem mexer no upstream: copiar `frontend/index.html` e `frontend/public/favicon.ico` (os do código-fonte, não os do build) para `<workdir>/frontend/build/`
   - [x] nenhum segredo em nenhuma layer (`docker history` limpo)
-- [ ] `frontend/Dockerfile`
-  - [ ] stage build: Vite com pnpm (deps antes do código, com os mesmos ficheiros e `--ignore-scripts`)
-  - [ ] em Alpine, `apk add grep`: o build corre `check-imports.rc`, que usa `grep --include`
-  - [ ] stage final: `nginxinc/nginx-unprivileged:<tag fixa>`, só os estáticos + configuração do nginx
-  - [ ] configuração do nginx **gerada dentro do Dockerfile**, em `/etc/nginx/templates/` (um `nginx.conf` em `frontend/` fica fora do contexto `src/` e o `COPY` falha). Heredoc precisa de BuildKit; em Windows, com o provider docker do Terraform, usar `RUN printf`
-  - [ ] `USER 101` numérico; porta não privilegiada (8080)
-  - [ ] meta tag `baseUriPath` correta no `index.html` (vazia = raiz); substituir também `::cdnPrefix::`, `::faviconPrefix::`, `::unleashToken::` (vazios) e `::uiFlags::` (`{}`) com `sed` no resultado do build
-  - [ ] SPA fallback (`try_files $uri /index.html`)
-  - [ ] proxy same-origin para Compose: `/api`, `/auth`, `/logout`, `/health`, `/invite` → api (host do upstream via env/template, ex. `API_UPSTREAM`; tem de resolver no arranque, senão o nginx não inicia)
+- [x] `frontend/Dockerfile`
+  - [x] stage build: Vite com pnpm (deps antes do código, com os mesmos ficheiros e `--ignore-scripts`)
+  - [x] em Alpine, `apk add grep`: o build corre `check-imports.rc`, que usa `grep --include`
+  - [x] stage final: `nginxinc/nginx-unprivileged:<tag fixa>`, só os estáticos + configuração do nginx
+  - [x] configuração do nginx **gerada dentro do Dockerfile**, em `/etc/nginx/templates/` (um `nginx.conf` em `frontend/` fica fora do contexto `src/` e o `COPY` falha). Heredoc precisa de BuildKit; em Windows, com o provider docker do Terraform, usar `RUN printf`
+  - [x] `USER 101` numérico; porta não privilegiada (8080)
+  - [x] meta tag `baseUriPath` correta no `index.html` (vazia = raiz); substituir também `::cdnPrefix::`, `::faviconPrefix::`, `::unleashToken::` (vazios) e `::uiFlags::` (`{}`) com `sed` no resultado do build
+  - [x] SPA fallback (`try_files $uri /index.html`)
+  - [x] proxy same-origin para Compose: `/api`, `/auth`, `/logout`, `/health`, `/invite` → api (host do upstream via env/template, ex. `API_UPSTREAM`; tem de resolver no arranque, senão o nginx não inicia)
 - [ ] `trivy image` nas duas imagens finais → `trivy-api.txt`, `trivy-frontend.txt`
 - [ ] anotar **versão do Trivy + data** no README
 - [ ] **Commit: images**
