@@ -15,3 +15,18 @@ node_modules
 !docker/index.js
 !.pnpm
 !patches
+
+# Added for this project (not upstream). Keep last: the last matching rule wins.
+# Secrets
+**/.git
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+# Dependencies and build output
+**/node_modules
+**/coverage
+dist
+build
+frontend/dist
+frontend/build
