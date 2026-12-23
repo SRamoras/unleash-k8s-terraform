@@ -67,9 +67,9 @@ Regras sempre ativas:
   - [x] meta tag `baseUriPath` correta no `index.html` (vazia = raiz); substituir também `::cdnPrefix::`, `::faviconPrefix::`, `::unleashToken::` (vazios) e `::uiFlags::` (`{}`) com `sed` no resultado do build
   - [x] SPA fallback (`try_files $uri /index.html`)
   - [x] proxy same-origin para Compose: `/api`, `/auth`, `/logout`, `/health`, `/invite` → api (host do upstream via env/template, ex. `API_UPSTREAM`; tem de resolver no arranque, senão o nginx não inicia)
-- [ ] `trivy image` nas duas imagens finais → `trivy-api.txt`, `trivy-frontend.txt`
-- [ ] anotar **versão do Trivy + data** no README
-- [ ] **Commit: images**
+- [x] `trivy image` nas duas imagens finais → `trivy-api.txt`, `trivy-frontend.txt`
+- [x] anotar **versão do Trivy + data** no README
+- [x] **Commit: images**
 
 ## 2. Compose — 2 pts
 

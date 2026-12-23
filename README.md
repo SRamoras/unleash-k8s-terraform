@@ -47,7 +47,26 @@ _TODO: memory and CPUs that Docker needs, once measured._
 
 ## 3. Build
 
-_TODO: build commands. Trivy version and scan date._
+From the repository root. `src/` is the build context of both images:
+
+```bash
+docker build -f api/Dockerfile -t unleash-api:8.4.0 src
+docker build -f frontend/Dockerfile -t unleash-frontend:8.4.0 src
+```
+
+Scan the final images:
+
+```bash
+trivy image --output trivy-api.txt unleash-api:8.4.0
+trivy image --output trivy-frontend.txt unleash-frontend:8.4.0
+```
+
+Reports made with **Trivy 0.77.0** on **2026-12-23**:
+
+| Image | Report | Critical | High | Medium | Low |
+|-------|--------|----------|------|--------|-----|
+| api | [trivy-api.txt](trivy-api.txt) | 0 | 48 | 40 | 14 |
+| frontend | [trivy-frontend.txt](trivy-frontend.txt) | 5 | 34 | 36 | 60 |
 
 ## 4. Run locally
 
@@ -68,6 +87,15 @@ _TODO: `terraform destroy` in `infra/platform/`, then `infra/cluster/`._
 ## 8. Design decisions
 
 _TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod._
+
+### Base images
+
+Both use Alpine to stay small, and a fixed tag so that every build starts from the same version.
+
+| Image | Used for | Why |
+|-------|----------|-----|
+| `node:24.22.1-alpine3.23` | build of both images, runtime of the api | Unleash needs Node 22 or newer, and upstream builds v8.4.0 with this version |
+| `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` | runtime of the frontend | The UI is only static files, so Node is not needed. This variant is ready to run as a non-root user on port 8080. It replaced 1.29.4 after the first Trivy scan: 135 findings instead of 328 |
 
 ### Changes to the upstream code
 
