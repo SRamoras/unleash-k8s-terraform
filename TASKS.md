@@ -45,10 +45,10 @@ Regras sempre ativas:
 
 ## 1. Imagens — 3 pts
 
-- [ ] `src/.dockerignore` partilhado: `.git`, `.env`, `*.pem`, `*.key`, `node_modules`, `**/node_modules`, `build`, `dist`, `frontend/build`, `coverage`, …
-  - [ ] já existe no upstream, em formato allow-list (`*` seguido de `!src`, `!frontend`, …): acrescentar as exclusões **no fim** e com `**/` (ex. `**/*.pem`), porque a última regra ganha
-  - [ ] confirmar que `patches/`, `frontend/index.html` e `frontend/public/` continuam no contexto
-  - [ ] commit próprio + Design decisions
+- [x] `src/.dockerignore` partilhado: `.git`, `.env`, `*.pem`, `*.key`, `node_modules`, `**/node_modules`, `build`, `dist`, `frontend/build`, `coverage`, …
+  - [x] já existe no upstream, em formato allow-list (`*` seguido de `!src`, `!frontend`, …): acrescentar as exclusões **no fim** e com `**/` (ex. `**/*.pem`), porque a última regra ganha
+  - [x] confirmar que `patches/`, `frontend/index.html` e `frontend/public/` continuam no contexto
+  - [x] commit próprio + Design decisions
 - [ ] `api/Dockerfile`
   - [ ] multi-stage: `pnpm install` → `pnpm prepare:backend` → `pnpm prune --prod` → stage final só com `dist/` + `node_modules` prod + `package.json` + os dois ficheiros do frontend abaixo
   - [ ] dependências (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `frontend/package.json`) copiadas e instaladas **antes** do código (cache de layers)

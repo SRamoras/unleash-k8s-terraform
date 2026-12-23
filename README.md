@@ -67,7 +67,15 @@ _TODO: `terraform destroy` in `infra/platform/`, then `infra/cluster/`._
 
 ## 8. Design decisions
 
-_TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod, upstream changes._
+_TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod._
+
+### Changes to the upstream code
+
+Each change is in its own commit.
+
+| File | Change | Why |
+|------|--------|-----|
+| `src/.dockerignore` | Exclusions added at the end: `.git`, `.env`, `*.pem`, `*.key`, and the dependency and build folders. The upstream rules are unchanged. | `src/` is the build context of both images, so Docker reads this file. Upstream ignores everything and then allows whole folders back (`src`, `frontend`, `scripts`, ...), so a secret or a local build inside one of them would be sent to the build and could end up in a layer. The new rules come last because the last matching rule wins. |
 
 ## 9. AI usage
 
