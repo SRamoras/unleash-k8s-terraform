@@ -21,7 +21,7 @@ RUN sed -i \
       -e 's/::uiFlags::/{}/g' \
       frontend/build/index.html
 
-FROM nginxinc/nginx-unprivileged:1.29.4-alpine3.23
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24
 
 ENV API_UPSTREAM=api:4242
 ENV NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
