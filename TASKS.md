@@ -17,7 +17,7 @@ Regras sempre ativas:
 ## Respostas do formador
 
 - **Recursos:** a quantidade é livre, mas tem de ser **justificada** (ver fases 5 e 8)
-- **Acesso ao Gateway:** pode ser com o minikube → `minikube tunnel`
+- **Acesso ao Gateway:** pode ser com o minikube → `minikube tunnel` (dentro do dev container usa-se `port-forward`, ver fase 0)
 
 ---
 
@@ -33,6 +33,15 @@ Regras sempre ativas:
 - [x] Criar `docs/AI_USAGE.md` (ferramenta, para quê, o que foi alterado)
 - [x] Ler o código relevante: `Dockerfile` upstream, `src/lib/app.ts`, `frontend/src/utils/formatPath.ts`, config de DB/migrations (`src/lib/create-config.ts`, `src/migrator.ts`, scripts do `package.json`)
 - [x] Perceber os comandos já identificados no CLAUDE.md: correr **só** as migrations, verificar se há migrations pendentes, arrancar o servidor (`node dist/server.js`)
+
+### Dev container (opcional, não dá pontos: garante as mesmas versões em todo o lado)
+
+- [x] `.devcontainer/devcontainer.json` com Docker-in-Docker e versões fixas (Docker, Terraform, minikube, kubectl, Helm, Trivy)
+- [x] testar: contentor constrói, Terraform cria um cluster minikube com Calico lá dentro, `minikube image load` e `terraform destroy` funcionam
+- [ ] abrir no VS Code (**Reopen in Container**) e confirmar que a porta 8080 chega ao browser do Mac
+- [ ] Docker Desktop → Resources: subir a memória (está em ~8 GB, partilhados com os outros clusters e contentores) e parar o cluster `lab` quando não for preciso
+- [ ] **commit** de `.devcontainer/` (os dois ficheiros)
+- [ ] fazer sempre `apply` e `destroy` de um ambiente no mesmo sítio (dentro **ou** fora do contentor): o state é partilhado, o cluster não
 
 ## 1. Imagens — 3 pts
 
@@ -83,6 +92,7 @@ Regras sempre ativas:
 - [ ] `dev.tfvars`, `prod.tfvars` (commitados)
 - [ ] `terraform fmt -check` + `validate`; commit `.terraform.lock.hcl`
 - [ ] verificar: `kubectl get pods -n kube-system` (calico a correr), `kubectl get storageclass` → só `local-path (default)`
+- [ ] confirmar o DNS num cluster acabado de criar: no exercício 10, o CoreDNS arrancou antes do Calico e foi preciso reiniciá-lo. Se voltar a acontecer, resolver no Terraform, para o fluxo do README continuar só com `terraform apply`
 - [ ] **Commit: cluster**
 
 ## 4. Platform + aplicação — `infra/platform/`
@@ -93,7 +103,7 @@ Regras sempre ativas:
 - [ ] namespace da app (`kubernetes_namespace`)
 - [ ] Envoy Gateway `helm_release` (`oci://docker.io/envoyproxy/gateway-helm`, versão fixa) em `envoy-gateway-system`, `create_namespace = true`, `wait = true`
 - [ ] CRDs da Gateway API no plan: um só `terraform apply`, **sem** `-target` (o helm não valida CRs no plan). Testar num cluster novo; só se falhar, passar a um apply inicial `-target=helm_release.envoy_gateway` e atualizar o CLAUDE.md, este ficheiro e o README
-- [ ] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Documentar os dois comandos no README
+- [ ] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Dentro do dev container, só o `port-forward` chega ao browser do Mac. Documentar os dois comandos no README
 
 ### Imagens
 - [ ] `docker_image` com bloco `build` (context `src/`, dockerfile com caminho absoluto: `abspath("${path.module}/../../api/Dockerfile")` / `.../frontend/Dockerfile`)
@@ -174,7 +184,7 @@ Regras sempre ativas:
 ## 8. README — 3 pts (9 secções)
 
 - [ ] 1. Application: o que é, diagrama dos componentes com portas e dependências, upstream URL + commit
-- [ ] 2. Prerequisites: ferramentas + versões (docker, terraform, minikube, kubectl, helm, trivy)
+- [ ] 2. Prerequisites: ferramentas + versões (docker, terraform, minikube, kubectl, helm, trivy), com as duas opções: dev container ou ferramentas na máquina
 - [ ] 3. Build: comandos + versão Trivy + data
 - [ ] 4. Run locally: `cp .env.example .env`, `docker compose up -d --build`, URL
 - [ ] 5. Deploy: comandos exatos dev **e** prod, criar `.env` / `.tfvars` a partir dos `.example`, como aceder ao Gateway
@@ -188,7 +198,7 @@ Regras sempre ativas:
 ## 9. Entrega
 
 - [ ] `git log` com commits por fase; `git log -p` sem segredos/state/kubeconfig
-- [ ] clone limpo do repo noutra pasta + seguir o README do zero (dev e prod) — **sem isto o máximo é 10**
+- [ ] clone limpo do repo noutra pasta + seguir o README do zero (dev e prod) — **sem isto o máximo é 10**; fazê-lo no dev container e, pelo menos em `dev`, também fora dele
 - [ ] tag `v1.0` num commit antes do deadline + `git push --tags`
 - [ ] submeter URL + nome da tag no Classroom
 

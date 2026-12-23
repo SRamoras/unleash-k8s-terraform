@@ -13,6 +13,7 @@ Graded individual project: deploy **Unleash v8.4.0** (feature flag platform) fro
 
 ```
 README.md            entry point the trainer follows (9 required sections)
+.devcontainer/       dev container (Docker-in-Docker) with the pinned tools
 .env.example         Compose credentials template (.env never committed)
 compose.yaml         local run: db + api + frontend
 trivy-api.txt        trivy image reports
@@ -37,6 +38,17 @@ docs/                project and app briefs, AI_USAGE.md
 - The upstream copy into `src/` is a commit on its own. Stage it with **`git add -f src/`**, right after copying and before any install or build: upstream's own `.gitignore` files match 4 tracked files, including `frontend/src/openapi/index.ts`, which the frontend build needs. A plain `git add` silently drops them and a clean clone no longer builds. Check: `git ls-files src | wc -l` = **7516**.
 - Commit at least once per stage (images, compose, cluster, deployment). Only commit when the user asks.
 
+## Dev container
+
+- `.devcontainer/devcontainer.json`: Docker-in-Docker, with Docker, Terraform, minikube, kubectl, Helm and Trivy at fixed versions. Commit `devcontainer-lock.json` too. If a version changes there, change it in README → Prerequisites and in `required_version`.
+- It is a convenience, not a requirement (the brief allows the cluster inside or outside a dev container): every README command must also work on a host with the same tools.
+- Docker-in-Docker, not the module's docker-outside-of-docker: the minikube node and Terraform share one Docker daemon and network, so the API address in the Terraform outputs is reachable, and nothing mixes with the host's clusters.
+- **Never mix host and container for the same environment.** The Terraform state is in the shared project folder, but the cluster exists only in the Docker where it was created. Destroy in the same place as the apply. Run `terraform init` again after switching (provider binaries differ per platform).
+- Stopping the container (closing VS Code) stops the cluster. `minikube start -p <profile>` brings it back but turns `default-storageclass` on again, and Terraform then reports drift. For evidence and final tests, destroy and create it again.
+- Deleting the container's Docker volume deletes the cluster: run `terraform destroy` first.
+- Access from the host browser: `kubectl port-forward` to the Envoy Service on 8080, which VS Code forwards. The address given by `minikube tunnel` is only reachable from inside the container.
+- `~/.minikube` uses its own volume (`unleash-minikube-config`): the minikube feature's default volume is shared with other dev containers and showed the module's `lab` profile here.
+
 ## Terraform conventions
 
 - Pinned versions: Terraform `required_version`, every provider, every chart.
@@ -52,7 +64,7 @@ docs/                project and app briefs, AI_USAGE.md
 - Gateway API CRDs don't exist at plan time. With our own chart in a `helm_release` this should not break the plan (helm doesn't validate CRs at plan); the app release `depends_on` the Envoy Gateway release. **One full `terraform apply` is the documented flow, no `-target`.** Only if testing on a fresh cluster proves it necessary, switch to a first `terraform apply -target=helm_release.envoy_gateway` here, in `TASKS.md` and in the README, so that only one version exists.
 - Migration Job: a **normal Job, not a Helm hook**. A `post-install` hook only runs after `--wait` sees every resource ready, and the api cannot become ready without the tables the Job creates: a deadlock until timeout. Jobs are immutable, so put the image tag in the Job name. See "Migrations" below.
 - Pod templates carry a checksum annotation of the ConfigMap/Secret so config changes roll out. Not on the Job: its template cannot change under the same name.
-- Reaching the Gateway from the host (trainer accepts minikube for this): **`minikube tunnel -p <profile>`** for the Envoy LoadBalancer Service. It must stay running in its own terminal and may ask for sudo (routes, port 80). Until it runs, the Service has no external IP. Alternative, without sudo: `kubectl port-forward` to the Envoy Service. Do not use NodePort + `minikube ip`: with the docker driver the node IP is not reachable on macOS, Windows or WSL. Both commands go in README → Deploy/Verify.
+- Reaching the Gateway from the host (trainer accepts minikube for this): **`minikube tunnel -p <profile>`** for the Envoy LoadBalancer Service. It must stay running in its own terminal and may ask for sudo (routes, port 80). Until it runs, the Service has no external IP. Alternative, without sudo: `kubectl port-forward` to the Envoy Service. Do not use NodePort + `minikube ip`: with the docker driver the node IP is not reachable on macOS, Windows or WSL. Inside the dev container, `port-forward` is the one that works from the host browser. Both commands go in README → Deploy/Verify.
 - Resources (trainer: the amounts are free, but **must be justified**): cluster nodes/CPUs/memory, requests/limits of every container, and dev vs prod. Measure with `kubectl top` (addon `metrics-server`) at idle and during use, derive requests/limits from that, and record measurement → value → reason in README → Design decisions. The brief's minimums still apply: prod has ≥ 2 replicas of api and frontend, and higher requests/limits than dev.
 - Providers in `platform/` are configured from the remote-state outputs (host, CA, client cert/key), never from a committed kubeconfig.
 - Destroy order: `platform/` before `cluster/`.

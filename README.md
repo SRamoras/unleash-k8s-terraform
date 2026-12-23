@@ -4,6 +4,7 @@
 
 ```
 README.md
+.devcontainer/        optional dev container with the tools at fixed versions
 .env.example          Compose credentials template (.env is not committed)
 compose.yaml          local run: db + api + frontend
 trivy-api.txt         Trivy report of the api image
@@ -27,7 +28,22 @@ Upstream: https://github.com/Unleash/unleash — tag `v8.4.0`, commit `57bd8f062
 
 ## 2. Prerequisites
 
-_TODO: tools and versions (Docker, Terraform, minikube, kubectl, Trivy)._
+Use one of these two options, and stay in the same one from `terraform apply` to `terraform destroy`: the cluster only exists in the Docker where it was created.
+
+**Dev container.** Needs Docker and VS Code with the Dev Containers extension. Open the repository and choose **Reopen in Container**. All the tools below are installed at these versions.
+
+**Your own machine.** Install:
+
+| Tool | Version |
+|------|---------|
+| Docker | 29.10 |
+| Terraform | 1.17.3 |
+| minikube | 1.39.0 |
+| kubectl | 1.38.0 |
+| Helm (only for `helm lint`) | 4.3.3 |
+| Trivy (only for the scans) | 0.77.0 |
+
+_TODO: memory and CPUs that Docker needs, once measured._
 
 ## 3. Build
 
