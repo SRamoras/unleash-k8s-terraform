@@ -1,0 +1,52 @@
+// Docker-in-Docker: images, minikube cluster and Terraform all use the Docker daemon
+// inside this container, separate from the one on the host.
+{
+	"name": "unleash-k8s-terraform",
+	"image": "mcr.microsoft.com/devcontainers/base:bookworm",
+
+	"features": {
+		"ghcr.io/devcontainers/features/docker-in-docker:2": {
+			"version": "29.10.2",
+			"moby": false
+		},
+		"ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
+			"version": "1.38.0",
+			"helm": "4.3.3",
+			"minikube": "1.39.0"
+		},
+		"ghcr.io/devcontainers/features/terraform:1": {
+			"version": "1.17.3",
+			"tflint": "none",
+			"terragrunt": "none"
+		},
+		"ghcr.io/dhoeric/features/trivy:1": {
+			"version": "0.77.0"
+		}
+	},
+
+	// The minikube feature mounts a volume named "minikube-config", shared by every dev
+	// container that uses it. A volume of our own keeps other projects' profiles out.
+	"mounts": [
+		{
+			"source": "unleash-minikube-config",
+			"target": "/home/vscode/.minikube",
+			"type": "volume"
+		}
+	],
+
+	// 8080: the app, through `kubectl port-forward` to the Envoy Service.
+	"forwardPorts": [8080],
+	"portsAttributes": {
+		"8080": { "label": "Unleash", "onAutoForward": "notify" }
+	},
+
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"hashicorp.terraform",
+				"ms-azuretools.vscode-docker",
+				"ms-kubernetes-tools.vscode-kubernetes-tools"
+			]
+		}
+	}
+}
