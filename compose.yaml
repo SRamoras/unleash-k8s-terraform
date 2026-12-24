@@ -1,0 +1,68 @@
+name: unleash
+
+services:
+  db:
+    image: postgres:17.12-alpine3.24
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h: the server that runs during the first setup only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: src
+      dockerfile: ../api/Dockerfile
+    image: unleash-api:8.4.0
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${POSTGRES_DB}
+      DATABASE_USERNAME: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_SSL: "false"
+      UNLEASH_URL: http://localhost:8080
+      UNLEASH_FRONTEND_API_ORIGINS: http://localhost:8080
+      UNLEASH_SECRET: ${UNLEASH_SECRET}
+      UNLEASH_DEFAULT_ADMIN_USERNAME: ${UNLEASH_DEFAULT_ADMIN_USERNAME}
+      UNLEASH_DEFAULT_ADMIN_PASSWORD: ${UNLEASH_DEFAULT_ADMIN_PASSWORD}
+      INIT_FRONTEND_API_TOKENS: ${INIT_FRONTEND_API_TOKENS}
+      INIT_BACKEND_API_TOKENS: ${INIT_BACKEND_API_TOKENS}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4242/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      # The first start runs 420+ migrations
+      start_period: 60s
+
+  frontend:
+    build:
+      context: src
+      dockerfile: ../frontend/Dockerfile
+    image: unleash-frontend:8.4.0
+    environment:
+      API_UPSTREAM: api:4242
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
