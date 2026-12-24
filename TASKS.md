@@ -106,11 +106,11 @@ Regras sempre ativas:
 - [ ] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Dentro do dev container, só o `port-forward` chega ao browser do Mac. Documentar os dois comandos no README
 
 ### Imagens
-- [ ] `docker_image` com bloco `build` (context `src/`, dockerfile com caminho absoluto: `abspath("${path.module}/../../api/Dockerfile")` / `.../frontend/Dockerfile`)
-- [ ] **testar o build pelo Terraform cedo**, assim que a primeira imagem existir: os Dockerfiles ficam fora do contexto
-- [ ] tag nova quando os inputs mudam: hash dos Dockerfiles + `.dockerignore` + ficheiros relevantes (`sha1(join("", [for f in fileset(...) : filesha1(f)]))`, truncado), sem `node_modules`, `dist` e `build`
-- [ ] `scripts/load-image.sh <profile> <image>` → `minikube -p <profile> image load <image>` (`set -euo pipefail`, valida args, executável)
-- [ ] `null_resource` com `triggers = { image_id = docker_image.x.image_id }` + `local-exec`
+- [x] `docker_image` com bloco `build` (context `src/`, dockerfile com caminho absoluto: `abspath("${path.module}/../../api/Dockerfile")` / `.../frontend/Dockerfile`)
+- [x] **testar o build pelo Terraform cedo**, assim que a primeira imagem existir: os Dockerfiles ficam fora do contexto
+- [x] tag nova quando os inputs mudam: hash dos Dockerfiles + `.dockerignore` + ficheiros relevantes (`sha1(join("", [for f in fileset(...) : filesha1(f)]))`, truncado), sem `node_modules`, `dist` e `build`
+- [x] `scripts/load-image.sh <profile> <image>` → `minikube -p <profile> image load <image>` (`set -euo pipefail`, valida args, executável)
+- [x] `null_resource` com `triggers = { image_id = docker_image.x.image_id }` + `local-exec`
 - [ ] `helm_release` da app com `depends_on` nos dois `null_resource` e no release do Envoy Gateway
 - [ ] `imagePullPolicy: IfNotPresent` (ou `Never`) e tag igual à carregada
 

@@ -135,6 +135,8 @@ _TODO: justify CPUs and memory with measurements._
 | `terraform_remote_state` with `workspace_dir` | Reads the address and certificates of the cluster from the state of `infra/cluster/`, in the same workspace, so no kubeconfig file is needed. `path` only applies to the `default` workspace |
 | Envoy Gateway 1.10.1 | Its compatibility matrix lists Kubernetes 1.37, the version of the cluster; 1.9 stops at 1.36. The chart also installs the Gateway API definitions |
 | `wait = true` on Envoy Gateway | Terraform only continues when the controller is ready |
+| Image tag from a hash of the source and the Dockerfile | A change in either gives a new tag, so Kubernetes rolls out the new image. Files that `src/.dockerignore` leaves out do not count. Both images share the source hash because the UI imports code from the backend |
+| `scripts/load-image.sh` | The nodes do not see the images of the local Docker. The script also checks that the image arrived, because `minikube image load` can fail without an error code |
 
 ### Changes to the upstream code
 
