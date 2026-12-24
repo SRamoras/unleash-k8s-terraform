@@ -73,14 +73,14 @@ Regras sempre ativas:
 
 ## 2. Compose — 2 pts
 
-- [ ] `compose.yaml`: `db` (`postgres:<tag fixa>`, versão ≥ 15, + named volume), `api`, `frontend` (build dos Dockerfiles, context `src/`)
-- [ ] healthchecks: db `pg_isready`, api `/health` (ou `/ready`), frontend HTTP
-- [ ] `start_period` generoso na api: aqui há uma só api e as migrations correm no arranque dela
-- [ ] `depends_on: condition: service_healthy` (api ← db, frontend ← api)
-- [ ] credenciais via `.env`; commit só `.env.example`
-- [ ] `DATABASE_SSL=false`, admin default, `UNLEASH_SECRET`, `UNLEASH_FRONTEND_API_ORIGINS` restrito (não `*`)
-- [ ] testar: login admin, criar flag, ativar, `docker compose down && up` → flag persiste
-- [ ] **Commit: compose**
+- [x] `compose.yaml`: `db` (`postgres:<tag fixa>`, versão ≥ 15, + named volume), `api`, `frontend` (build dos Dockerfiles, context `src/`)
+- [x] healthchecks: db `pg_isready`, api `/health` (ou `/ready`), frontend HTTP
+- [x] `start_period` generoso na api: aqui há uma só api e as migrations correm no arranque dela
+- [x] `depends_on: condition: service_healthy` (api ← db, frontend ← api)
+- [x] credenciais via `.env`; commit só `.env.example`
+- [x] `DATABASE_SSL=false`, admin default, `UNLEASH_SECRET`, `UNLEASH_FRONTEND_API_ORIGINS` restrito (não `*`)
+- [x] testar: login admin, criar flag, ativar, `docker compose down && up` → flag persiste
+- [x] **Commit: compose**
 
 ## 3. Cluster — `infra/cluster/`
 

@@ -70,7 +70,24 @@ Reports made with **Trivy 0.77.0** on **2026-12-23**:
 
 ## 4. Run locally
 
-_TODO: `cp .env.example .env`, `docker compose up`._
+Create the credentials file and change its values. Do it before the first start: the database user, the admin account and the tokens are only created on an empty database.
+
+```bash
+cp .env.example .env
+```
+
+Build and start. The database starts first, then the api, then the frontend, each one only when the previous is healthy:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Open http://localhost:8080 and log in with `UNLEASH_DEFAULT_ADMIN_USERNAME` and `UNLEASH_DEFAULT_ADMIN_PASSWORD` from `.env`.
+
+```bash
+docker compose down      # stop, the data stays in the volume
+docker compose down -v   # stop and delete the data
+```
 
 ## 5. Deploy
 
@@ -90,12 +107,13 @@ _TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod
 
 ### Base images
 
-Both use Alpine to stay small, and a fixed tag so that every build starts from the same version.
+All of them use Alpine to stay small, and a fixed tag so that every build starts from the same version.
 
 | Image | Used for | Why |
 |-------|----------|-----|
 | `node:24.22.1-alpine3.23` | build of both images, runtime of the api | Unleash needs Node 22 or newer, and upstream builds v8.4.0 with this version |
 | `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` | runtime of the frontend | The UI is only static files, so Node is not needed. This variant is ready to run as a non-root user on port 8080. It replaced 1.29.4 after the first Trivy scan: 135 findings instead of 328 |
+| `postgres:17.12-alpine3.24` | database | Official image. Unleash v8.4.0 needs PostgreSQL 15 or newer |
 
 ### Changes to the upstream code
 
