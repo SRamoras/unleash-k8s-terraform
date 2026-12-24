@@ -38,7 +38,7 @@ Regras sempre ativas:
 
 - [x] `.devcontainer/devcontainer.json` com Docker-in-Docker e versões fixas (Docker, Terraform, minikube, kubectl, Helm, Trivy)
 - [x] testar: contentor constrói, Terraform cria um cluster minikube com Calico lá dentro, `minikube image load` e `terraform destroy` funcionam
-- [ ] abrir no VS Code (**Reopen in Container**) e confirmar que a porta 8080 chega ao browser do Mac
+- [x] abrir no VS Code (**Reopen in Container**) e confirmar que a porta 8080 chega ao browser do Mac
 - [ ] Docker Desktop → Resources: subir a memória (está em ~8 GB, partilhados com os outros clusters e contentores) e parar o cluster `lab` quando não for preciso
 - [ ] **commit** de `.devcontainer/` (os dois ficheiros)
 - [ ] fazer sempre `apply` e `destroy` de um ambiente no mesmo sítio (dentro **ou** fora do contentor): o state é partilhado, o cluster não
@@ -102,8 +102,8 @@ Regras sempre ativas:
 - [x] providers `kubernetes`, `helm`, `kreuzwerker/docker`, `null` com versões fixas, configurados com os outputs do remote state (sem ficheiro kubeconfig)
 - [x] namespace da app (`kubernetes_namespace_v1`)
 - [x] Envoy Gateway `helm_release` (`oci://docker.io/envoyproxy/gateway-helm`, versão fixa) em `envoy-gateway-system`, `create_namespace = true`, `wait = true`
-- [ ] CRDs da Gateway API no plan: um só `terraform apply`, **sem** `-target` (o helm não valida CRs no plan). Testar num cluster novo; só se falhar, passar a um apply inicial `-target=helm_release.envoy_gateway` e atualizar o CLAUDE.md, este ficheiro e o README
-- [ ] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Dentro do dev container, só o `port-forward` chega ao browser do Mac. Documentar os dois comandos no README
+- [x] CRDs da Gateway API no plan: um só `terraform apply`, **sem** `-target` (o helm não valida CRs no plan). Testar num cluster novo; só se falhar, passar a um apply inicial `-target=helm_release.envoy_gateway` e atualizar o CLAUDE.md, este ficheiro e o README
+- [x] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Dentro do dev container, só o `port-forward` chega ao browser do Mac. Documentar os dois comandos no README
 
 ### Imagens
 - [x] `docker_image` com bloco `build` (context `src/`, dockerfile com caminho absoluto: `abspath("${path.module}/../../api/Dockerfile")` / `.../frontend/Dockerfile`)
@@ -111,53 +111,53 @@ Regras sempre ativas:
 - [x] tag nova quando os inputs mudam: hash dos Dockerfiles + `.dockerignore` + ficheiros relevantes (`sha1(join("", [for f in fileset(...) : filesha1(f)]))`, truncado), sem `node_modules`, `dist` e `build`
 - [x] `scripts/load-image.sh <profile> <image>` → `minikube -p <profile> image load <image>` (`set -euo pipefail`, valida args, executável)
 - [x] `null_resource` com `triggers = { image_id = docker_image.x.image_id }` + `local-exec`
-- [ ] `helm_release` da app com `depends_on` nos dois `null_resource` e no release do Envoy Gateway
-- [ ] `imagePullPolicy: IfNotPresent` (ou `Never`) e tag igual à carregada
+- [x] `helm_release` da app com `depends_on` nos dois `null_resource` e no release do Envoy Gateway
+- [x] `imagePullPolicy: IfNotPresent` (ou `Never`) e tag igual à carregada
 
 ### Helm chart próprio (+1 bónus) — abordagem escolhida
-- [ ] `chart/Chart.yaml` (versão do chart + `appVersion: 8.4.0`), `values.yaml` documentado, `templates/_helpers.tpl` (labels/nomes)
-- [ ] todos os objetos abaixo como templates do chart
-- [ ] `helm_release` local (`chart = "${path.module}/../../chart"`), values vindos das variáveis Terraform (`values = [yamlencode(...)]`, `set_sensitive` para segredos), `wait = true`, **`wait_for_jobs = true`**, `timeout` generoso (o default é 300 s)
-- [ ] tags das imagens passadas como values → mudança de tag faz rollout
-- [ ] checksum do ConfigMap/Secret em annotation do Pod template → mudança de config faz rollout (não no Job, que é imutável)
-- [ ] `helm lint chart/` e `helm template chart/` sem erros
+- [x] `chart/Chart.yaml` (versão do chart + `appVersion: 8.4.0`), `values.yaml` documentado, `templates/_helpers.tpl` (labels/nomes)
+- [x] todos os objetos abaixo como templates do chart
+- [x] `helm_release` local (`chart = "${path.module}/../../chart"`), values vindos das variáveis Terraform (`values = [yamlencode(...)]`, `set_sensitive` para segredos), `wait = true`, **`wait_for_jobs = true`**, `timeout` generoso (o default é 300 s)
+- [x] tags das imagens passadas como values → mudança de tag faz rollout
+- [x] checksum do ConfigMap/Secret em annotation do Pod template → mudança de config faz rollout (não no Job, que é imutável)
+- [x] `helm lint chart/` e `helm template chart/` sem erros
 
 ### Objetos Kubernetes — 5 pts
-- [ ] **ConfigMap**: `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_PORT`, `DATABASE_SSL=false`, `UNLEASH_FRONTEND_API_ORIGINS`, `DATABASE_DISABLE_MIGRATION`, …
-- [ ] **Secret**: DB user/password, admin username/password, `INIT_FRONTEND_API_TOKENS`, `INIT_BACKEND_API_TOKENS`, `UNLEASH_SECRET` (sem ele, cada réplica gera o seu no primeiro arranque)
-- [ ] não definir `SECURE_HEADERS`: torna o cookie de sessão `Secure` e o login deixa de funcionar em HTTP
-- [ ] **StatefulSet** postgres + **headless Service** (`clusterIP: None`) + `volumeClaimTemplates`
-  - [ ] `storageClassName` como value/variável (default `local-path`)
-  - [ ] `PGDATA` numa subpasta do mount
-  - [ ] probes (`pg_isready`), requests/limits
-- [ ] **Migrations uma só vez**
-  - [ ] Job **normal**, não hook: com `post-install` e `wait = true`, o Helm espera pela API e a API espera pelas tabelas, até dar timeout
-  - [ ] nome com a tag da imagem, para não colidir por ser imutável; `backoffLimit` com margem
-  - [ ] initContainer do Job à espera da DB
-  - [ ] comando só de migrations (está no CLAUDE.md); **não** usar `node dist/server.js`, que não termina e sai com código 0 mesmo quando falha
-  - [ ] API com `DATABASE_DISABLE_MIGRATION=true` e um initContainer, com a mesma imagem, que espera até não haver migrations pendentes
-- [ ] **Deployment api**
-  - [ ] `startupProbe` (`/health`, margem para arranque), `livenessProbe` `/health`, `readinessProbe` `/ready`
-  - [ ] requests/limits
-  - [ ] `securityContext`: `runAsNonRoot: true`, `runAsUser: 1000`, `allowPrivilegeEscalation: false` (+ `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`)
-  - [ ] envFrom ConfigMap + Secret
-- [ ] **Deployment frontend**: probes, requests/limits, mesmo `securityContext` (`runAsUser: 101`), `API_UPSTREAM` com o Service da api
-- [ ] **Services**: api (4242), frontend (8080), db headless (5432)
-- [ ] **GatewayClass** (`controllerName: gateway.envoyproxy.io/gatewayclass-controller`, nome por ambiente), **Gateway** (listener HTTP 80, sem TLS), **HTTPRoutes**: `/api`, `/auth`, `/logout`, `/health`, `/ready`, `/invite` → api; `/` → frontend
-- [ ] **NetworkPolicies**
-  - [ ] default deny ingress (`podSelector: {}`)
-  - [ ] `envoy-gateway-system` → api:4242 e frontend:8080 (`namespaceSelector` com `kubernetes.io/metadata.name`)
-  - [ ] api e Job de migrations → db:5432
-  - [ ] DNS (kube-system:53 UDP/TCP) se houver policies de egress
-  - [ ] testar que são enforced (Calico): pod de teste sem label não chega à db
+- [x] **ConfigMap**: `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_PORT`, `DATABASE_SSL=false`, `UNLEASH_FRONTEND_API_ORIGINS`, `DATABASE_DISABLE_MIGRATION`, …
+- [x] **Secret**: DB user/password, admin username/password, `INIT_FRONTEND_API_TOKENS`, `INIT_BACKEND_API_TOKENS`, `UNLEASH_SECRET` (sem ele, cada réplica gera o seu no primeiro arranque)
+- [x] não definir `SECURE_HEADERS`: torna o cookie de sessão `Secure` e o login deixa de funcionar em HTTP
+- [x] **StatefulSet** postgres + **headless Service** (`clusterIP: None`) + `volumeClaimTemplates`
+  - [x] `storageClassName` como value/variável (default `local-path`)
+  - [x] `PGDATA` numa subpasta do mount
+  - [x] probes (`pg_isready`), requests/limits
+- [x] **Migrations uma só vez**
+  - [x] Job **normal**, não hook: com `post-install` e `wait = true`, o Helm espera pela API e a API espera pelas tabelas, até dar timeout
+  - [x] nome com a tag da imagem, para não colidir por ser imutável; `backoffLimit` com margem
+  - [x] initContainer do Job à espera da DB
+  - [x] comando só de migrations (está no CLAUDE.md); **não** usar `node dist/server.js`, que não termina e sai com código 0 mesmo quando falha
+  - [x] API com `DATABASE_DISABLE_MIGRATION=true` e um initContainer, com a mesma imagem, que espera até não haver migrations pendentes
+- [x] **Deployment api**
+  - [x] `startupProbe` (`/health`, margem para arranque), `livenessProbe` `/health`, `readinessProbe` `/ready`
+  - [x] requests/limits
+  - [x] `securityContext`: `runAsNonRoot: true`, `runAsUser: 1000`, `allowPrivilegeEscalation: false` (+ `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`)
+  - [x] envFrom ConfigMap + Secret
+- [x] **Deployment frontend**: probes, requests/limits, mesmo `securityContext` (`runAsUser: 101`), `API_UPSTREAM` com o Service da api
+- [x] **Services**: api (4242), frontend (8080), db headless (5432)
+- [x] **GatewayClass** (`controllerName: gateway.envoyproxy.io/gatewayclass-controller`, nome por ambiente), **Gateway** (listener HTTP 80, sem TLS), **HTTPRoutes**: `/api`, `/auth`, `/logout`, `/health`, `/ready`, `/invite` → api; `/` → frontend
+- [x] **NetworkPolicies**
+  - [x] default deny ingress (`podSelector: {}`)
+  - [x] `envoy-gateway-system` → api:4242 e frontend:8080 (`namespaceSelector` com `kubernetes.io/metadata.name`)
+  - [x] api e Job de migrations → db:5432
+  - [x] DNS: não é preciso, só há policies de ingress
+  - [x] testar que são enforced (Calico): pod de teste sem label não chega à db
 - [ ] confirmar que login/sessão funciona com 2 réplicas da api (sessões ficam na DB)
-- [ ] **Commit: deployment** (vários commits ao longo desta fase)
+- [x] **Commit: deployment** (vários commits ao longo desta fase)
 
 ## 5. Dois ambientes
 
 - [ ] workspaces `dev` e `prod` em `cluster/` **e** `platform/`
 - [ ] `dev.tfvars` / `prod.tfvars` em cada diretório (não secretos, commitados)
-- [ ] `infra/platform/dev.secrets.tfvars.example` / `prod.secrets.tfvars.example` (commitados); reais no `.gitignore`
+- [x] `infra/platform/dev.secrets.tfvars.example` / `prod.secrets.tfvars.example` (commitados); reais no `.gitignore`
 - [ ] prod: api + frontend **≥ 2 réplicas**, requests/limits **mais altos** que dev
 - [ ] medir o consumo com `kubectl top pods` e `kubectl top nodes` (addon `metrics-server`), parado e em uso, e definir requests/limits a partir daí
 - [ ] outras diferenças (ex. nodes/cpus/memory do cluster, tamanho do PVC, origins) → explicar em Design decisions

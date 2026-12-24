@@ -16,7 +16,7 @@ frontend/Dockerfile
 scripts/load-image.sh minikube image load <image> into a profile
 infra/cluster/        Terraform: the minikube cluster
 infra/platform/       Terraform: namespace, Envoy Gateway, images and the application
-chart/                optional: own Helm chart of the application
+chart/                own Helm chart of the application
 docs/                 project and application briefs
 ```
 
@@ -91,7 +91,67 @@ docker compose down -v   # stop and delete the data
 
 ## 5. Deploy
 
-_TODO: exact commands for `dev` and `prod`, including creating `.env` and `.tfvars` from their `.example`._
+Run everything from the repository root, one environment at a time: destroy one (see [Clean up](#7-clean-up)) before creating the other.
+
+Change the secrets before the first apply: the database user, the admin account and the tokens are only created on an empty database. Log in with `admin_username` and `admin_password` from that file. If Compose is running, stop it first, as it uses the same port.
+
+### `dev`
+
+```bash
+# 1. Secrets: create the file, then change its values
+cp infra/platform/dev.secrets.tfvars.example infra/platform/dev.secrets.tfvars
+
+# 2. Cluster
+terraform -chdir=infra/cluster init
+terraform -chdir=infra/cluster workspace select -or-create dev
+terraform -chdir=infra/cluster apply -var-file=dev.tfvars
+
+# 3. Envoy Gateway, images and the application, in one apply
+terraform -chdir=infra/platform init
+terraform -chdir=infra/platform workspace select -or-create dev
+terraform -chdir=infra/platform apply -var-file=dev.tfvars -var-file=dev.secrets.tfvars
+
+# 4. Access: leave it running in a second terminal, then open http://localhost:8080
+kubectl --context unleash-dev -n envoy-gateway-system port-forward \
+  "$(kubectl --context unleash-dev -n envoy-gateway-system get svc -l gateway.envoyproxy.io/owning-gateway-name=unleash -o name)" 8080:80
+```
+
+### `prod`
+
+```bash
+# 1. Secrets: create the file, then change its values
+cp infra/platform/prod.secrets.tfvars.example infra/platform/prod.secrets.tfvars
+
+# 2. Cluster
+terraform -chdir=infra/cluster init
+terraform -chdir=infra/cluster workspace select -or-create prod
+terraform -chdir=infra/cluster apply -var-file=prod.tfvars
+
+# 3. Envoy Gateway, images and the application, in one apply
+terraform -chdir=infra/platform init
+terraform -chdir=infra/platform workspace select -or-create prod
+terraform -chdir=infra/platform apply -var-file=prod.tfvars -var-file=prod.secrets.tfvars
+
+# 4. Access: leave it running in a second terminal, then open http://localhost:8080
+kubectl --context unleash-prod -n envoy-gateway-system port-forward \
+  "$(kubectl --context unleash-prod -n envoy-gateway-system get svc -l gateway.envoyproxy.io/owning-gateway-name=unleash -o name)" 8080:80
+```
+
+### Access with `minikube tunnel`
+
+Alternative to `port-forward` when the tools are on your own machine. It gives the Gateway its own address. Leave it running in a second terminal; it may ask for the sudo password:
+
+```bash
+minikube tunnel -p unleash-dev    # or unleash-prod
+```
+
+The address to open:
+
+```bash
+kubectl --context unleash-dev -n unleash get gateway unleash -o jsonpath='{.status.addresses[0].value}'
+```
+
+Without the tunnel, the Gateway shows `PROGRAMMED False` (`AddressNotAssigned`). This is normal with minikube, and `port-forward` works anyway.
 
 ## 6. Verify
 
@@ -99,7 +159,25 @@ _TODO: "It works when" check in each environment, with evidence._
 
 ## 7. Clean up
 
-_TODO: `terraform destroy` in `infra/platform/`, then `infra/cluster/`._
+The platform goes first: without the cluster, Terraform could no longer remove what is in it. This also deletes the data.
+
+`dev`:
+
+```bash
+terraform -chdir=infra/platform workspace select dev
+terraform -chdir=infra/platform destroy -var-file=dev.tfvars -var-file=dev.secrets.tfvars
+terraform -chdir=infra/cluster workspace select dev
+terraform -chdir=infra/cluster destroy -var-file=dev.tfvars
+```
+
+`prod`:
+
+```bash
+terraform -chdir=infra/platform workspace select prod
+terraform -chdir=infra/platform destroy -var-file=prod.tfvars -var-file=prod.secrets.tfvars
+terraform -chdir=infra/cluster workspace select prod
+terraform -chdir=infra/cluster destroy -var-file=prod.tfvars
+```
 
 ## 8. Design decisions
 
@@ -137,6 +215,26 @@ _TODO: justify CPUs and memory with measurements._
 | `wait = true` on Envoy Gateway | Terraform only continues when the controller is ready |
 | Image tag from a hash of the source and the Dockerfile | A change in either gives a new tag, so Kubernetes rolls out the new image. Files that `src/.dockerignore` leaves out do not count. Both images share the source hash because the UI imports code from the backend |
 | `scripts/load-image.sh` | The nodes do not see the images of the local Docker. The script also checks that the image arrived, because `minikube image load` can fail without an error code |
+
+### Helm chart
+
+The application is our own chart in `chart/`, deployed by Terraform with a `helm_release`. To check it without a cluster:
+
+```bash
+helm lint --strict chart -f chart/ci/test-values.yaml
+helm template unleash chart -f chart/ci/test-values.yaml
+```
+
+| Decision | Why |
+|----------|-----|
+| Values come from Terraform | The chart has no environment in it. Images, replicas, resources and configuration come from the `.tfvars` files, and secrets go through `set_sensitive` |
+| Required values have no default | A missing image or password stops the render with a clear message, instead of deploying something broken |
+| `wait` and `wait_for_jobs` | The apply only succeeds when the tables exist and every Pod passes its probes |
+| Checksum of the ConfigMap and the Secret in the api Pods | Pods only read them at start. A change gives new Pods. Not on the Job, which cannot be changed, nor on the frontend and the database, which would restart for nothing |
+| `chartHash` value | Terraform does not see changes in the files of a local chart. This value changes with them, so they are deployed |
+| Migrations in a normal Job | They run once, whatever the number of api replicas. A `post-install` hook would wait for the api, which waits for the tables. The name has the image tag and a hash of the settings, because a Job cannot be changed |
+| The api waits in an init container | It only starts when no migration is pending, so it never serves requests without tables |
+| `enableServiceLinks: false` | Kubernetes would add variables such as `UNLEASH_API_PORT` for each Service, in the same `UNLEASH_*` names that Unleash uses |
 
 ### Changes to the upstream code
 
