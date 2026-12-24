@@ -1,0 +1,96 @@
+{{- $labels := dict "root" $ "component" "api" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "unleash.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "unleash.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: 4242
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "unleash.labels" $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "unleash.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "unleash.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "unleash.configChecksum" . }}
+    spec:
+      {{- include "unleash.podSecurity" 1000 | nindent 6 }}
+      # Replicas go to different nodes when there is more than one
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "unleash.selectorLabels" $labels | nindent 14 }}
+      initContainers:
+        # Fails while migrations are pending or the database does not answer
+        - name: wait-for-migrations
+          image: {{ .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "unleash.containerSecurity" . | nindent 10 }}
+          command:
+            - sh
+            - -c
+            - |
+              until output=$(node --input-type=module -e "
+                import {createConfig} from './dist/lib/create-config.js';
+                import {requiresMigration} from './dist/migrator.js';
+                process.exit(await requiresMigration(createConfig({})) ? 1 : 0);
+              " 2>&1); do
+                echo "Waiting for the database migrations"
+                # Wrong settings also end here: show the reason
+                echo "$output" | grep -m 1 "Error"
+                sleep 3
+              done
+          envFrom: &env
+            - configMapRef:
+                name: {{ .Release.Name }}-config
+            - secretRef:
+                name: {{ .Release.Name }}-secret
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      containers:
+        - name: api
+          image: {{ .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "unleash.containerSecurity" . | nindent 10 }}
+          envFrom: *env
+          ports:
+            - name: http
+              containerPort: 4242
+          # Up to 3 minutes to start, before the liveness probe counts
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}

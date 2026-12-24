@@ -1,0 +1,92 @@
+{{- $labels := dict "root" $ "component" "db" }}
+# Headless: the name resolves directly to the Pod of the StatefulSet
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-db
+  labels:
+    {{- include "unleash.labels" $labels | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "unleash.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-db
+  labels:
+    {{- include "unleash.labels" $labels | nindent 4 }}
+spec:
+  serviceName: {{ .Release.Name }}-db
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "unleash.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "unleash.selectorLabels" $labels | nindent 8 }}
+    spec:
+      # 70 is the postgres user of the Alpine image
+      {{- include "unleash.podSecurity" 70 | nindent 6 }}
+      containers:
+        - name: postgres
+          image: {{ required "images.db is required" .Values.images.db }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "unleash.containerSecurity" . | nindent 10 }}
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .Release.Name }}-config
+                  key: DATABASE_NAME
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secret
+                  key: DATABASE_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secret
+                  key: DATABASE_PASSWORD
+            # A subfolder: PostgreSQL needs a folder that it owns, and the mount may not be
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # -h: the server that runs during the first setup only listens on the socket
+          startupProbe: &ready
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            <<: *ready
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            <<: *ready
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.db.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.db.storageClassName }}
+        resources:
+          requests:
+            storage: {{ .Values.db.storageSize }}

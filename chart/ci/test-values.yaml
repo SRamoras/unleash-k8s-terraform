@@ -1,0 +1,15 @@
+# Fake values, only for "helm lint" and "helm template"
+images:
+  api: unleash-api:test
+  frontend: unleash-frontend:test
+  db: postgres:17.12-alpine3.24
+secrets:
+  databaseUsername: test
+  databasePassword: test
+  adminUsername: test
+  adminPassword: test
+  sessionSecret: test
+  frontendApiTokens: default:development.test
+  backendApiTokens: default:development.test
+gateway:
+  className: unleash-test

@@ -1,0 +1,62 @@
+{{- $labels := dict "root" $ "component" "migrations" }}
+{{- $image := required "images.api is required" .Values.images.api }}
+{{- $tag := splitList ":" $image | last }}
+{{- /* A Job cannot be changed, so a new image or new settings need a new name */}}
+{{- $settings := print $image .Values.images.db (toYaml .Values.migrations) | sha256sum | trunc 6 }}
+# Not a Helm hook: post-install hooks wait for the api, and the api waits for these tables
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrations-{{ $tag }}-{{ $settings }}
+  labels:
+    {{- include "unleash.labels" $labels | nindent 4 }}
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        {{- include "unleash.selectorLabels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "unleash.podSecurity" 1000 | nindent 6 }}
+      initContainers:
+        - name: wait-for-db
+          image: {{ .Values.images.db }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "unleash.containerSecurity" . | nindent 10 }}
+          # -U: user 1000 has no name in this image, and pg_isready fails without one
+          command: ["sh", "-c", "until pg_isready -h \"$DATABASE_HOST\" -p \"$DATABASE_PORT\" -U postgres; do sleep 2; done"]
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-config
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 32Mi }
+      containers:
+        - name: migrations
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "unleash.containerSecurity" . | nindent 10 }}
+          # "node dist/server.js" would never end, and exits with 0 when it fails
+          command:
+            - node
+            - --input-type=module
+            - -e
+            - |
+              import {createConfig} from './dist/lib/create-config.js';
+              import {migrateDb} from './dist/migrator.js';
+              await migrateDb(createConfig({}));
+              process.exit(0);
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-config
+          env:
+            {{- range list "DATABASE_USERNAME" "DATABASE_PASSWORD" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-secret
+                  key: {{ . }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}

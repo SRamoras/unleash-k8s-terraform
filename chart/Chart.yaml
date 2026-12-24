@@ -1,0 +1,6 @@
+apiVersion: v2
+name: unleash
+description: Unleash feature flag platform (api, frontend and PostgreSQL) behind a Gateway
+type: application
+version: 0.1.0
+appVersion: "8.4.0"

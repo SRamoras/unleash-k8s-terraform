@@ -1,0 +1,56 @@
+# Terraform (infra/platform/app.tf) sets the values of each environment.
+# Values marked "required" have no usable default: the render fails without them.
+
+images:
+  api: ""       # required, name:tag
+  frontend: ""  # required, name:tag
+  db: ""        # required, name:tag. PostgreSQL 15 or newer
+  # The api and frontend images only exist in the nodes: never "Always"
+  pullPolicy: IfNotPresent
+
+config:
+  # Address in the browser. Used in links and as the only allowed origin of the Frontend API
+  url: http://localhost:8080
+  databaseName: unleash
+
+# All required. The database user, the admin account and the tokens are only
+# created on an empty database: changing them later has no effect there.
+secrets:
+  databaseUsername: ""
+  databasePassword: ""
+  adminUsername: ""
+  adminPassword: ""
+  sessionSecret: ""      # signs the login sessions, the same for every api replica
+  frontendApiTokens: ""  # <project>:<environment>.<any text>
+  backendApiTokens: ""
+
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+frontend:
+  replicas: 1
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 100m, memory: 64Mi }
+
+db:
+  storageClassName: local-path
+  storageSize: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+# Job that creates and updates the tables, once per image
+migrations:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+gateway:
+  # GatewayClasses belong to the whole cluster, so the name must be unique in it
+  className: ""  # required
+  # Namespace of the Envoy proxies: the only one that can reach the api and the frontend
+  proxyNamespace: envoy-gateway-system
