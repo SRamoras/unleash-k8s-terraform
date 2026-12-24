@@ -22,6 +22,7 @@ src/                 upstream Unleash @ 57bd8f062cb0848efcf550ae84deacba3dd5a1cd
 src/.dockerignore    shared .dockerignore (exists upstream; we extend it in its own commit)
 api/Dockerfile
 frontend/Dockerfile  also generates the nginx config (a separate nginx.conf would be outside the build context)
+scripts/fix-pod-network.sh   run by infra/cluster: recreates system pods that started before Calico (DNS fails otherwise)
 scripts/load-image.sh   minikube -p <profile> image load <image>
 infra/cluster/       Terraform: minikube_cluster
 infra/platform/      Terraform: namespace, Envoy Gateway, images, app
@@ -54,7 +55,7 @@ docs/                project and app briefs, AI_USAGE.md
 - Pinned versions: Terraform `required_version`, every provider, every chart.
 - Every variable has `description` and `type`. Nothing env-specific hard-coded.
 - Secrets: `sensitive = true`, no default, in `<workspace>.secrets.tfvars` (gitignored) + committed `.example`.
-- Cluster: `scott-the-programmer/minikube`, driver `docker`, `cni = "calico"`, addons `storage-provisioner-rancher` and `metrics-server`, without `default-storageclass`; name uses `terraform.workspace`; nodes/cpus/memory are variables; cert/key outputs `sensitive`.
+- Cluster: `scott-the-programmer/minikube`, driver `docker`, `cni = "calico"`, addons `storage-provisioner-rancher`, `storage-provisioner` (minikube always turns it on: undeclared, every plan shows a change) and `metrics-server`, without `default-storageclass`; name uses `terraform.workspace`; nodes/cpus/memory are variables; cert/key outputs `sensitive`.
 - Platform reads cluster via `terraform_remote_state` with `workspace = terraform.workspace`. With the local backend also set `workspace_dir = "${path.module}/../cluster/terraform.tfstate.d"`: `path` only applies to the `default` workspace, so with `path` alone `dev`/`prod` are looked up inside `infra/platform/` itself.
 - Images: `kreuzwerker/docker` `docker_image` with `build {}`; tag derived from a hash of the build inputs (both Dockerfiles, `src/.dockerignore` and the source; leave out `node_modules`, `dist`, `build`); `null_resource` runs `scripts/load-image.sh` with `triggers` on image ID; app resources `depends_on` the load; `imagePullPolicy` compatible with a loaded image.
 - The Dockerfiles are outside the build context (`src/`). Pass `dockerfile` as an absolute path: `abspath("${path.module}/../../api/Dockerfile")`. Test this early.

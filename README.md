@@ -115,6 +115,19 @@ All of them use Alpine to stay small, and a fixed tag so that every build starts
 | `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` | runtime of the frontend | The UI is only static files, so Node is not needed. This variant is ready to run as a non-root user on port 8080. It replaced 1.29.4 after the first Trivy scan: 135 findings instead of 328 |
 | `postgres:17.12-alpine3.24` | database | Official image. Unleash v8.4.0 needs PostgreSQL 15 or newer |
 
+### Cluster
+
+| Setting | Why |
+|---------|-----|
+| `cni = "calico"` | The default CNI accepts NetworkPolicies but does not enforce them |
+| `storage-provisioner-rancher`, without `default-storageclass` | `local-path` must be the only default StorageClass, or the PVC of the database could go to the wrong one. The `standard` class also exists, but it is not a default |
+| `storage-provisioner` | minikube always turns it on. It is declared so that `terraform plan` shows no change after an apply |
+| `metrics-server` | Needed by `kubectl top`, used to choose requests and limits |
+| `scripts/fix-pod-network.sh` | CoreDNS and other system pods can start before Calico is ready. They then get an address from another network and cluster DNS does not answer. Terraform runs this script after it creates the cluster: it waits for Calico and recreates those pods |
+| 1 node in `dev`, 2 in `prod` | `prod` runs 2 replicas of the api and the frontend, which can then be on different nodes |
+
+_TODO: justify CPUs and memory with measurements._
+
 ### Changes to the upstream code
 
 Each change is in its own commit.

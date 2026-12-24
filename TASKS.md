@@ -84,16 +84,16 @@ Regras sempre ativas:
 
 ## 3. Cluster — `infra/cluster/`
 
-- [ ] `versions.tf`: `required_version` + provider `scott-the-programmer/minikube` com versões fixas
-- [ ] `minikube_cluster`: `driver = "docker"`, `cni = "calico"`, `addons = ["storage-provisioner-rancher", "metrics-server"]` **sem** `default-storageclass`
-- [ ] `cluster_name = "unleash-${terraform.workspace}"`
-- [ ] variáveis com `description` + `type`: nodes, cpus, memory, kubernetes_version
-- [ ] outputs: host, CA, client cert, client key, nome do perfil (**cert/key `sensitive = true`**)
-- [ ] `dev.tfvars`, `prod.tfvars` (commitados)
-- [ ] `terraform fmt -check` + `validate`; commit `.terraform.lock.hcl`
-- [ ] verificar: `kubectl get pods -n kube-system` (calico a correr), `kubectl get storageclass` → só `local-path (default)`
-- [ ] confirmar o DNS num cluster acabado de criar: no exercício 10, o CoreDNS arrancou antes do Calico e foi preciso reiniciá-lo. Se voltar a acontecer, resolver no Terraform, para o fluxo do README continuar só com `terraform apply`
-- [ ] **Commit: cluster**
+- [x] `versions.tf`: `required_version` + provider `scott-the-programmer/minikube` com versões fixas
+- [x] `minikube_cluster`: `driver = "docker"`, `cni = "calico"`, `addons = ["storage-provisioner-rancher", "storage-provisioner", "metrics-server"]` **sem** `default-storageclass`
+- [x] `cluster_name = "unleash-${terraform.workspace}"`
+- [x] variáveis com `description` + `type`: nodes, cpus, memory, kubernetes_version
+- [x] outputs: host, CA, client cert, client key, nome do perfil (**cert/key `sensitive = true`**)
+- [x] `dev.tfvars`, `prod.tfvars` (commitados)
+- [x] `terraform fmt -check` + `validate`; commit `.terraform.lock.hcl`
+- [x] verificar: `kubectl get pods -n kube-system` (calico a correr), `kubectl get storageclass` → `local-path` é a única default (`standard` também existe)
+- [x] confirmar o DNS num cluster acabado de criar: no exercício 10, o CoreDNS arrancou antes do Calico e foi preciso reiniciá-lo. Se voltar a acontecer, resolver no Terraform, para o fluxo do README continuar só com `terraform apply` → aconteceu; resolvido com `scripts/fix-pod-network.sh`, corrido pelo Terraform
+- [x] **Commit: cluster**
 
 ## 4. Platform + aplicação — `infra/platform/`
 
