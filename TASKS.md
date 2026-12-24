@@ -98,10 +98,10 @@ Regras sempre ativas:
 ## 4. Platform + aplicação — `infra/platform/`
 
 ### Base
-- [ ] `terraform_remote_state` (backend local) com `workspace = terraform.workspace` e `workspace_dir = "${path.module}/../cluster/terraform.tfstate.d"` (só com `path`, os workspaces `dev` e `prod` seriam procurados dentro de `infra/platform/`)
-- [ ] providers `kubernetes`, `helm`, `kreuzwerker/docker`, `null` com versões fixas, configurados com os outputs do remote state (sem ficheiro kubeconfig)
-- [ ] namespace da app (`kubernetes_namespace`)
-- [ ] Envoy Gateway `helm_release` (`oci://docker.io/envoyproxy/gateway-helm`, versão fixa) em `envoy-gateway-system`, `create_namespace = true`, `wait = true`
+- [x] `terraform_remote_state` (backend local) com `workspace = terraform.workspace` e `workspace_dir = "${path.module}/../cluster/terraform.tfstate.d"` (só com `path`, os workspaces `dev` e `prod` seriam procurados dentro de `infra/platform/`)
+- [x] providers `kubernetes`, `helm`, `kreuzwerker/docker`, `null` com versões fixas, configurados com os outputs do remote state (sem ficheiro kubeconfig)
+- [x] namespace da app (`kubernetes_namespace_v1`)
+- [x] Envoy Gateway `helm_release` (`oci://docker.io/envoyproxy/gateway-helm`, versão fixa) em `envoy-gateway-system`, `create_namespace = true`, `wait = true`
 - [ ] CRDs da Gateway API no plan: um só `terraform apply`, **sem** `-target` (o helm não valida CRs no plan). Testar num cluster novo; só se falhar, passar a um apply inicial `-target=helm_release.envoy_gateway` e atualizar o CLAUDE.md, este ficheiro e o README
 - [ ] **acesso ao Gateway a partir do host** (Works depende disto): `minikube tunnel -p <profile>` para o LoadBalancer do Envoy, sempre a correr noutro terminal (pode pedir sudo). Alternativa sem sudo: `kubectl port-forward` para o Service do Envoy. Não usar NodePort + `minikube ip`: com o driver docker não é acessível em macOS, Windows e WSL. Dentro do dev container, só o `port-forward` chega ao browser do Mac. Documentar os dois comandos no README
 

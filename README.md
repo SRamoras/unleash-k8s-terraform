@@ -128,6 +128,14 @@ All of them use Alpine to stay small, and a fixed tag so that every build starts
 
 _TODO: justify CPUs and memory with measurements._
 
+### Platform
+
+| Setting | Why |
+|---------|-----|
+| `terraform_remote_state` with `workspace_dir` | Reads the address and certificates of the cluster from the state of `infra/cluster/`, in the same workspace, so no kubeconfig file is needed. `path` only applies to the `default` workspace |
+| Envoy Gateway 1.10.1 | Its compatibility matrix lists Kubernetes 1.37, the version of the cluster; 1.9 stops at 1.36. The chart also installs the Gateway API definitions |
+| `wait = true` on Envoy Gateway | Terraform only continues when the controller is ready |
+
 ### Changes to the upstream code
 
 Each change is in its own commit.
