@@ -167,11 +167,11 @@ Regras sempre ativas:
 
 ## 6. Evidência (por ambiente, colar como texto)
 
-- [ ] `kubectl get all -n <ns>` (+ `get pvc`, `get gateway,httproute`, `get networkpolicy`)
-- [ ] `curl -i http://<gateway>/health` → `{"health":"GOOD"}`
-- [ ] login via `curl` em `/auth/simple/login` (opcional, reforça)
-- [ ] screenshot: flag criada e ativada no projeto `default` (único caso com imagem)
-- [ ] `kubectl delete pod -n <ns> <db-pod>` → `kubectl get pods -w` → login de novo → flag continua lá e ativa (+ `curl /api/admin/projects/default/features`)
+- [x] `kubectl get all -n <ns>` (+ `get pvc`, `get gateway,httproute`, `get networkpolicy`)
+- [x] `curl -i http://<gateway>/health` → `{"health":"GOOD"}`
+- [x] login via `curl` em `/auth/simple/login` (opcional, reforça)
+- [x] screenshot: flag criada e ativada no projeto `default` (único caso com imagem)
+- [x] `kubectl delete pod -n <ns> <db-pod>` → `kubectl get pods -w` → login de novo → flag continua lá e ativa (+ `curl /api/admin/projects/default/features`)
 
 ## 7. Regras Terraform (checklist final, ambos os diretórios)
 
@@ -188,7 +188,7 @@ Regras sempre ativas:
 - [ ] 3. Build: comandos + versão Trivy + data
 - [ ] 4. Run locally: `cp .env.example .env`, `docker compose up -d --build`, URL
 - [ ] 5. Deploy: comandos exatos dev **e** prod, criar `.env` / `.tfvars` a partir dos `.example`, como aceder ao Gateway
-- [ ] 6. Verify: "It works when" em cada ambiente com evidência (secção 6 acima)
+- [x] 6. Verify: "It works when" em cada ambiente com evidência (secção 6 acima)
 - [ ] 7. Clean up: platform antes de cluster, por ambiente
 - [ ] 8. Design decisions: porquê de cada objeto e setting (probes, limits, NetworkPolicies, StatefulSet, Job de migrations, storageClassName, Secret vs ConfigMap), dev vs prod, cada alteração ao upstream (incluindo `src/.dockerignore`)
   - [x] **justificar os recursos** (pedido do formador): nodes/CPU/memória do cluster e requests/limits de api, frontend, db e Job, em dev e em prod; tabela com valor medido → valor escolhido → porquê

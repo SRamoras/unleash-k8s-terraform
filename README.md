@@ -17,7 +17,7 @@ scripts/load-image.sh minikube image load <image> into a profile
 infra/cluster/        Terraform: the minikube cluster
 infra/platform/       Terraform: namespace, Envoy Gateway, images and the application
 chart/                own Helm chart of the application
-docs/                 project and application briefs
+docs/                 project and application briefs, AI usage log, screenshots
 ```
 
 ## 1. Application
@@ -155,7 +155,289 @@ Without the tunnel, the Gateway shows `PROGRAMMED False` (`AddressNotAssigned`).
 
 ## 6. Verify
 
-_TODO: "It works when" check in each environment, with evidence._
+The check of the application brief, through the Gateway. Do it in each environment, after [Deploy](#5-deploy), with `port-forward` running.
+
+In the browser, at http://localhost:8080:
+
+1. Log in with `admin_username` and `admin_password` from the `.secrets.tfvars` file of the environment.
+2. In the `Default` project, create the feature flag `demo-flag` and enable it in `development`.
+3. Delete the database Pod, wait for the new one, log in again. The flag is still there and enabled:
+
+```bash
+kubectl config use-context unleash-dev    # or unleash-prod
+kubectl delete pod unleash-db-0 -n unleash
+kubectl wait --for=condition=Ready pod/unleash-db-0 -n unleash --timeout=120s
+```
+
+The evidence below does the same steps with `curl` (needs `jq`). To repeat it, set these first:
+
+```bash
+URL=http://localhost:8080
+LOGIN='{"username":"<admin_username>","password":"<admin_password>"}'
+```
+
+The Gateway shows `PROGRAMMED False` because `minikube tunnel` was not running. It only means that it has no external address: see [Access with `minikube tunnel`](#access-with-minikube-tunnel).
+
+### Evidence: `dev`
+
+Objects:
+
+```console
+$ kubectl get nodes
+NAME          STATUS   ROLES           AGE     VERSION
+unleash-dev   Ready    control-plane   9m51s   v1.37.0
+
+$ kubectl get all -n unleash
+NAME                                               READY   STATUS      RESTARTS   AGE
+pod/unleash-api-689fd5f8b6-8kfsj                   1/1     Running     0          7m22s
+pod/unleash-db-0                                   1/1     Running     0          7m22s
+pod/unleash-frontend-6d5c748787-7649g              1/1     Running     0          7m22s
+pod/unleash-migrations-1875e485a443-d4f86d-vcx2r   0/1     Completed   0          7m22s
+
+NAME                       TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/unleash-api        ClusterIP   10.104.195.174   <none>        4242/TCP   7m22s
+service/unleash-db         ClusterIP   None             <none>        5432/TCP   7m22s
+service/unleash-frontend   ClusterIP   10.111.207.191   <none>        8080/TCP   7m22s
+
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/unleash-api        1/1     1            1           7m22s
+deployment.apps/unleash-frontend   1/1     1            1           7m22s
+
+NAME                                          DESIRED   CURRENT   READY   AGE
+replicaset.apps/unleash-api-689fd5f8b6        1         1         1       7m22s
+replicaset.apps/unleash-frontend-6d5c748787   1         1         1       7m22s
+
+NAME                          READY   AGE
+statefulset.apps/unleash-db   1/1     7m22s
+
+NAME                                               STATUS     COMPLETIONS   DURATION   AGE
+job.batch/unleash-migrations-1875e485a443-d4f86d   Complete   1/1           33s        7m22s
+
+$ kubectl get pvc,configmap,secret,networkpolicy -n unleash
+NAME                                      STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-unleash-db-0   Bound    pvc-c4a80c71-b377-44f9-bd43-9f7d27ccc7d5   1Gi        RWO            local-path     <unset>                 7m22s
+
+NAME                         DATA   AGE
+configmap/kube-root-ca.crt   1      7m45s
+configmap/unleash-config     7      7m22s
+
+NAME                                   TYPE                 DATA   AGE
+secret/sh.helm.release.v1.unleash.v1   helm.sh/release.v1   1      7m22s
+secret/unleash-secret                  Opaque               7      7m22s
+
+NAME                                                               POD-SELECTOR                                                                                             AGE
+networkpolicy.networking.k8s.io/unleash-api-and-migrations-to-db   app.kubernetes.io/component=db,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash         7m22s
+networkpolicy.networking.k8s.io/unleash-default-deny               <none>                                                                                                   7m22s
+networkpolicy.networking.k8s.io/unleash-gateway-to-api             app.kubernetes.io/component=api,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash        7m22s
+networkpolicy.networking.k8s.io/unleash-gateway-to-frontend        app.kubernetes.io/component=frontend,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash   7m22s
+
+$ kubectl get gatewayclass
+NAME          CONTROLLER                                      ACCEPTED   AGE
+unleash-dev   gateway.envoyproxy.io/gatewayclass-controller   True       7m22s
+
+$ kubectl get gateway,httproute -n unleash
+NAME                                        CLASS         ADDRESS   PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/unleash   unleash-dev             False        7m22s
+
+NAME                                                   HOSTNAMES   AGE
+httproute.gateway.networking.k8s.io/unleash-api                    7m22s
+httproute.gateway.networking.k8s.io/unleash-frontend               7m22s
+```
+
+Health through the Gateway:
+
+```console
+$ curl -si $URL/health
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 17
+etag: W/"11-l2KnpZDAVe3o03fvxU6zoCm989A"
+vary: Accept-Encoding
+date: Fri, 25 Dec 2026 21:14:16 GMT
+
+{"health":"GOOD"}
+```
+
+Steps 1 and 2, log in, create the flag and enable it:
+
+```console
+$ curl -s -c cookies -o /dev/null -w 'login: %{http_code}\n' -H 'Content-Type: application/json' -d "$LOGIN" $URL/auth/simple/login
+login: 200
+
+$ curl -s -b cookies -o /dev/null -w 'create: %{http_code}\n' -H 'Content-Type: application/json' -d '{"name":"demo-flag","type":"release"}' $URL/api/admin/projects/default/features
+create: 201
+
+$ curl -s -b cookies -o /dev/null -w 'strategy: %{http_code}\n' -H 'Content-Type: application/json' -d '{"name":"flexibleRollout","parameters":{"rollout":"100","stickiness":"default","groupId":"demo-flag"}}' $URL/api/admin/projects/default/features/demo-flag/environments/development/strategies
+strategy: 200
+
+$ curl -s -b cookies -o /dev/null -w 'enable: %{http_code}\n' -X POST -H 'Content-Type: application/json' $URL/api/admin/projects/default/features/demo-flag/environments/development/on
+enable: 200
+
+$ curl -s -b cookies $URL/api/admin/projects/default/features/demo-flag | jq -c '{name, environments: [.environments[] | {name, enabled}]}'
+{"name":"demo-flag","environments":[{"name":"development","enabled":true},{"name":"production","enabled":false}]}
+```
+
+![demo-flag enabled in the development environment, in dev](docs/images/flag-dev.png)
+
+Step 3, delete the database Pod. The new Pod uses the same volume, so the flag is still there and enabled:
+
+```console
+$ kubectl get pod unleash-db-0 -n unleash
+NAME           READY   STATUS    RESTARTS   AGE
+unleash-db-0   1/1     Running   0          7m28s
+
+$ kubectl delete pod unleash-db-0 -n unleash
+pod "unleash-db-0" deleted from unleash namespace
+
+$ kubectl wait --for=condition=Ready pod/unleash-db-0 -n unleash --timeout=120s
+pod/unleash-db-0 condition met
+
+$ kubectl get pods -n unleash
+NAME                                           READY   STATUS      RESTARTS   AGE
+unleash-api-689fd5f8b6-8kfsj                   1/1     Running     0          7m32s
+unleash-db-0                                   1/1     Running     0          3s
+unleash-frontend-6d5c748787-7649g              1/1     Running     0          7m32s
+unleash-migrations-1875e485a443-d4f86d-vcx2r   0/1     Completed   0          7m32s
+
+$ curl -s -c cookies -o /dev/null -w 'login: %{http_code}\n' -H 'Content-Type: application/json' -d "$LOGIN" $URL/auth/simple/login
+login: 200
+
+$ curl -s -b cookies $URL/api/admin/projects/default/features/demo-flag | jq -c '{name, environments: [.environments[] | {name, enabled}]}'
+{"name":"demo-flag","environments":[{"name":"development","enabled":true},{"name":"production","enabled":false}]}
+```
+
+### Evidence: `prod`
+
+Objects:
+
+```console
+$ kubectl get nodes
+NAME               STATUS   ROLES           AGE     VERSION
+unleash-prod       Ready    control-plane   4m1s    v1.37.0
+unleash-prod-m02   Ready    <none>          3m49s   v1.37.0
+
+$ kubectl get all -n unleash
+NAME                                               READY   STATUS      RESTARTS   AGE
+pod/unleash-api-78b869674f-78hxv                   1/1     Running     0          49s
+pod/unleash-api-78b869674f-rlw8q                   1/1     Running     0          49s
+pod/unleash-db-0                                   1/1     Running     0          49s
+pod/unleash-frontend-6cbcf54b7-c69hb               1/1     Running     0          49s
+pod/unleash-frontend-6cbcf54b7-pg8kw               1/1     Running     0          49s
+pod/unleash-migrations-1875e485a443-d4f86d-jxshk   0/1     Completed   0          49s
+
+NAME                       TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/unleash-api        ClusterIP   10.97.209.179    <none>        4242/TCP   49s
+service/unleash-db         ClusterIP   None             <none>        5432/TCP   49s
+service/unleash-frontend   ClusterIP   10.107.162.187   <none>        8080/TCP   49s
+
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/unleash-api        2/2     2            2           49s
+deployment.apps/unleash-frontend   2/2     2            2           49s
+
+NAME                                         DESIRED   CURRENT   READY   AGE
+replicaset.apps/unleash-api-78b869674f       2         2         2       49s
+replicaset.apps/unleash-frontend-6cbcf54b7   2         2         2       49s
+
+NAME                          READY   AGE
+statefulset.apps/unleash-db   1/1     49s
+
+NAME                                               STATUS     COMPLETIONS   DURATION   AGE
+job.batch/unleash-migrations-1875e485a443-d4f86d   Complete   1/1           39s        49s
+
+$ kubectl get pvc,configmap,secret,networkpolicy -n unleash
+NAME                                      STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-unleash-db-0   Bound    pvc-49655327-fa25-402c-b311-6c88e48cbee5   2Gi        RWO            local-path     <unset>                 49s
+
+NAME                         DATA   AGE
+configmap/kube-root-ca.crt   1      72s
+configmap/unleash-config     7      49s
+
+NAME                                   TYPE                 DATA   AGE
+secret/sh.helm.release.v1.unleash.v1   helm.sh/release.v1   1      49s
+secret/unleash-secret                  Opaque               7      49s
+
+NAME                                                               POD-SELECTOR                                                                                             AGE
+networkpolicy.networking.k8s.io/unleash-api-and-migrations-to-db   app.kubernetes.io/component=db,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash         49s
+networkpolicy.networking.k8s.io/unleash-default-deny               <none>                                                                                                   49s
+networkpolicy.networking.k8s.io/unleash-gateway-to-api             app.kubernetes.io/component=api,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash        49s
+networkpolicy.networking.k8s.io/unleash-gateway-to-frontend        app.kubernetes.io/component=frontend,app.kubernetes.io/instance=unleash,app.kubernetes.io/name=unleash   49s
+
+$ kubectl get gatewayclass
+NAME           CONTROLLER                                      ACCEPTED   AGE
+unleash-prod   gateway.envoyproxy.io/gatewayclass-controller   True       49s
+
+$ kubectl get gateway,httproute -n unleash
+NAME                                        CLASS          ADDRESS   PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/unleash   unleash-prod             False        49s
+
+NAME                                                   HOSTNAMES   AGE
+httproute.gateway.networking.k8s.io/unleash-api                    49s
+httproute.gateway.networking.k8s.io/unleash-frontend               49s
+```
+
+Health through the Gateway:
+
+```console
+$ curl -si $URL/health
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 17
+etag: W/"11-l2KnpZDAVe3o03fvxU6zoCm989A"
+vary: Accept-Encoding
+date: Fri, 25 Dec 2026 21:17:53 GMT
+
+{"health":"GOOD"}
+```
+
+Steps 1 and 2, log in, create the flag and enable it:
+
+```console
+$ curl -s -c cookies -o /dev/null -w 'login: %{http_code}\n' -H 'Content-Type: application/json' -d "$LOGIN" $URL/auth/simple/login
+login: 200
+
+$ curl -s -b cookies -o /dev/null -w 'create: %{http_code}\n' -H 'Content-Type: application/json' -d '{"name":"demo-flag","type":"release"}' $URL/api/admin/projects/default/features
+create: 201
+
+$ curl -s -b cookies -o /dev/null -w 'strategy: %{http_code}\n' -H 'Content-Type: application/json' -d '{"name":"flexibleRollout","parameters":{"rollout":"100","stickiness":"default","groupId":"demo-flag"}}' $URL/api/admin/projects/default/features/demo-flag/environments/development/strategies
+strategy: 200
+
+$ curl -s -b cookies -o /dev/null -w 'enable: %{http_code}\n' -X POST -H 'Content-Type: application/json' $URL/api/admin/projects/default/features/demo-flag/environments/development/on
+enable: 200
+
+$ curl -s -b cookies $URL/api/admin/projects/default/features/demo-flag | jq -c '{name, environments: [.environments[] | {name, enabled}]}'
+{"name":"demo-flag","environments":[{"name":"development","enabled":true},{"name":"production","enabled":false}]}
+```
+
+![demo-flag enabled in the development environment, in prod](docs/images/flag-prod.png)
+
+Step 3, delete the database Pod. The new Pod uses the same volume, so the flag is still there and enabled:
+
+```console
+$ kubectl get pod unleash-db-0 -n unleash
+NAME           READY   STATUS    RESTARTS   AGE
+unleash-db-0   1/1     Running   0          51s
+
+$ kubectl delete pod unleash-db-0 -n unleash
+pod "unleash-db-0" deleted from unleash namespace
+
+$ kubectl wait --for=condition=Ready pod/unleash-db-0 -n unleash --timeout=120s
+pod/unleash-db-0 condition met
+
+$ kubectl get pods -n unleash
+NAME                                           READY   STATUS      RESTARTS   AGE
+unleash-api-78b869674f-78hxv                   1/1     Running     0          55s
+unleash-api-78b869674f-rlw8q                   1/1     Running     0          55s
+unleash-db-0                                   1/1     Running     0          3s
+unleash-frontend-6cbcf54b7-c69hb               1/1     Running     0          55s
+unleash-frontend-6cbcf54b7-pg8kw               1/1     Running     0          55s
+unleash-migrations-1875e485a443-d4f86d-jxshk   0/1     Completed   0          55s
+
+$ curl -s -c cookies -o /dev/null -w 'login: %{http_code}\n' -H 'Content-Type: application/json' -d "$LOGIN" $URL/auth/simple/login
+login: 200
+
+$ curl -s -b cookies $URL/api/admin/projects/default/features/demo-flag | jq -c '{name, environments: [.environments[] | {name, enabled}]}'
+{"name":"demo-flag","environments":[{"name":"development","enabled":true},{"name":"production","enabled":false}]}
+```
 
 ## 7. Clean up
 
