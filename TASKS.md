@@ -150,20 +150,20 @@ Regras sempre ativas:
   - [x] api e Job de migrations → db:5432
   - [x] DNS: não é preciso, só há policies de ingress
   - [x] testar que são enforced (Calico): pod de teste sem label não chega à db
-- [ ] confirmar que login/sessão funciona com 2 réplicas da api (sessões ficam na DB)
+- [x] confirmar que login/sessão funciona com 2 réplicas da api (sessões ficam na DB)
 - [x] **Commit: deployment** (vários commits ao longo desta fase)
 
 ## 5. Dois ambientes
 
-- [ ] workspaces `dev` e `prod` em `cluster/` **e** `platform/`
-- [ ] `dev.tfvars` / `prod.tfvars` em cada diretório (não secretos, commitados)
+- [x] workspaces `dev` e `prod` em `cluster/` **e** `platform/`
+- [x] `dev.tfvars` / `prod.tfvars` em cada diretório (não secretos, commitados)
 - [x] `infra/platform/dev.secrets.tfvars.example` / `prod.secrets.tfvars.example` (commitados); reais no `.gitignore`
-- [ ] prod: api + frontend **≥ 2 réplicas**, requests/limits **mais altos** que dev
-- [ ] medir o consumo com `kubectl top pods` e `kubectl top nodes` (addon `metrics-server`), parado e em uso, e definir requests/limits a partir daí
-- [ ] outras diferenças (ex. nodes/cpus/memory do cluster, tamanho do PVC, origins) → explicar em Design decisions
-- [ ] `dev`: apply cluster → apply platform → verificar → destroy platform → destroy cluster
-- [ ] `prod`: idem
-- [ ] destroy limpo: sem namespace `Terminating`, sem perfil minikube órfão (`minikube profile list`)
+- [x] prod: api + frontend **≥ 2 réplicas**, requests/limits **mais altos** que dev
+- [x] medir o consumo com `kubectl top pods` e `kubectl top nodes` (addon `metrics-server`), parado e em uso, e definir requests/limits a partir daí
+- [x] outras diferenças (ex. nodes/cpus/memory do cluster, tamanho do PVC, origins) → explicar em Design decisions
+- [x] `dev`: apply cluster → apply platform → verificar → destroy platform → destroy cluster
+- [x] `prod`: idem
+- [x] destroy limpo: sem namespace `Terminating`, sem perfil minikube órfão (`minikube profile list`)
 
 ## 6. Evidência (por ambiente, colar como texto)
 
@@ -191,7 +191,7 @@ Regras sempre ativas:
 - [ ] 6. Verify: "It works when" em cada ambiente com evidência (secção 6 acima)
 - [ ] 7. Clean up: platform antes de cluster, por ambiente
 - [ ] 8. Design decisions: porquê de cada objeto e setting (probes, limits, NetworkPolicies, StatefulSet, Job de migrations, storageClassName, Secret vs ConfigMap), dev vs prod, cada alteração ao upstream (incluindo `src/.dockerignore`)
-  - [ ] **justificar os recursos** (pedido do formador): nodes/CPU/memória do cluster e requests/limits de api, frontend, db e Job, em dev e em prod; tabela com valor medido → valor escolhido → porquê
+  - [x] **justificar os recursos** (pedido do formador): nodes/CPU/memória do cluster e requests/limits de api, frontend, db e Job, em dev e em prod; tabela com valor medido → valor escolhido → porquê
   - [ ] referir que `/ready` não deteta a perda da DB na v8.4.0 (`CHECK_DB_ON_READY` é ignorado)
 - [ ] 9. AI usage: ferramenta, para quê, o que foi alterado no que deu (a partir de `docs/AI_USAGE.md`)
 

@@ -43,7 +43,7 @@ Use one of these two options, and stay in the same one from `terraform apply` to
 | Helm (only for `helm lint`) | 4.3.3 |
 | Trivy (only for the scans) | 0.77.0 |
 
-_TODO: memory and CPUs that Docker needs, once measured._
+Docker needs about 6 GB of free memory for `dev` and 10 GB for `prod`: each node may use up to 4 GiB, `prod` has two, and the image builds need some too.
 
 ## 3. Build
 
@@ -200,11 +200,46 @@ All of them use Alpine to stay small, and a fixed tag so that every build starts
 | `cni = "calico"` | The default CNI accepts NetworkPolicies but does not enforce them |
 | `storage-provisioner-rancher`, without `default-storageclass` | `local-path` must be the only default StorageClass, or the PVC of the database could go to the wrong one. The `standard` class also exists, but it is not a default |
 | `storage-provisioner` | minikube always turns it on. It is declared so that `terraform plan` shows no change after an apply |
+| `kubernetes_version` | Without it the provider uses `stable`, which changes with time |
 | `metrics-server` | Needed by `kubectl top`, used to choose requests and limits |
 | `scripts/fix-pod-network.sh` | CoreDNS and other system pods can start before Calico is ready. They then get an address from another network and cluster DNS does not answer. Terraform runs this script after it creates the cluster: it waits for Calico and recreates those pods |
 | 1 node in `dev`, 2 in `prod` | `prod` runs 2 replicas of the api and the frontend, which can then be on different nodes |
 
-_TODO: justify CPUs and memory with measurements._
+### Resources
+
+Measured on 2026-12-25 in both environments, with `kubectl top` and the cgroup counters of each container. The load was 8 clients through the Gateway for 72 seconds, about 230 requests per second (UI files, SDK API and admin API), all answered with 200. This is far more than a few people using the UI, and close to the rate limit of the Unleash admin API (6000 requests per minute).
+
+| Container | Memory, highest | CPU under load | `dev` request / limit | `prod` request / limit |
+|-----------|-----------------|----------------|-----------------------|------------------------|
+| api | 127 MiB (`dev`), 160 MiB (`prod`) | 125m (`dev`), 88m per replica (`prod`) | 100m, 256Mi / 1 CPU, 512Mi | 200m, 384Mi / 1500m, 768Mi |
+| frontend | 23 MiB | 7m | 10m, 32Mi / 100m, 64Mi | 20m, 48Mi / 200m, 96Mi |
+| db | 112 MiB (`dev`), 147 MiB (`prod`) | 72m (`dev`), 82m (`prod`) | 100m, 128Mi / 1 CPU, 256Mi | 200m, 256Mi / 1500m, 512Mi |
+| migrations Job | 222 MiB | about 2.3 s of CPU in total | 100m, 256Mi / 1 CPU, 512Mi | same as `dev` |
+
+- **Memory requests** are above the highest value measured, so the scheduler reserves what the Pod really uses. **Memory limits** are twice the request: a container that goes over its limit is killed, so there must be room to grow.
+- **CPU requests** are close to the use under load. **CPU limits** are much higher because the api needs a lot of CPU for a short time when it starts, and a run without pauses between requests took it to 672m. A low limit would only make it slower.
+- **`prod` is higher than `dev`** because it is meant for more users, and each replica must be able to take all the traffic when the other one is down. The Job does the same work in both, so it has the same values.
+
+| Cluster | Value | Why |
+|---------|-------|-----|
+| Memory of each node | 4 GiB | The `dev` node used 2.1 GiB with everything running. The `prod` nodes used 1.8 GiB and 0.9 GiB. The rest is room for the limits above and for a rollout, when old and new Pods run together |
+| CPUs of each node | 2 | The minimum that minikube accepts. With the docker driver it was not enforced in our tests (the node has no CPU quota), so the limits of the containers are what holds CPU use |
+
+### `dev` and `prod`
+
+Same code and same chart. Only the `.tfvars` files change:
+
+| Setting | `dev` | `prod` | Why |
+|---------|-------|--------|-----|
+| Nodes | 1 | 2 | The replicas run on different nodes |
+| Replicas of the api and the frontend | 1 | 2 | The application keeps answering when one Pod stops |
+| Requests and limits | lower | higher | See [Resources](#resources) |
+| Database volume | 1Gi | 2Gi | More flags and more history |
+| Secrets | `dev.secrets.tfvars` | `prod.secrets.tfvars` | A leaked `dev` password does not open `prod` |
+
+The database has one replica in both: a second PostgreSQL needs replication, which a StatefulSet does not give.
+
+Login works with 2 api replicas because sessions are stored in the database and every replica signs them with the same `UNLEASH_SECRET`. Tested by logging in on each Pod and using that session on the other one.
 
 ### Platform
 
