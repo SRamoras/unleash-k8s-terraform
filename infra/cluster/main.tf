@@ -2,6 +2,8 @@ resource "minikube_cluster" "this" {
   cluster_name = "unleash-${terraform.workspace}"
   driver       = "docker"
 
+  kubernetes_version = var.kubernetes_version
+
   nodes  = var.nodes
   cpus   = var.cpus
   memory = var.memory
