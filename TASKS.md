@@ -39,8 +39,8 @@ Regras sempre ativas:
 - [x] `.devcontainer/devcontainer.json` com Docker-in-Docker e versões fixas (Docker, Terraform, minikube, kubectl, Helm, Trivy)
 - [x] testar: contentor constrói, Terraform cria um cluster minikube com Calico lá dentro, `minikube image load` e `terraform destroy` funcionam
 - [x] abrir no VS Code (**Reopen in Container**) e confirmar que a porta 8080 chega ao browser do Mac
-- [ ] Docker Desktop → Resources: subir a memória (está em ~8 GB, partilhados com os outros clusters e contentores) e parar o cluster `lab` quando não for preciso
-- [ ] **commit** de `.devcontainer/` (os dois ficheiros)
+- [x] Docker Desktop → Resources: subir a memória (agora ~23 GB; estava em ~8 GB, partilhados com os outros clusters e contentores) e parar o cluster `lab` quando não for preciso
+- [x] **commit** de `.devcontainer/` (os dois ficheiros)
 - [ ] fazer sempre `apply` e `destroy` de um ambiente no mesmo sítio (dentro **ou** fora do contentor): o state é partilhado, o cluster não
 
 ## 1. Imagens — 3 pts
@@ -197,8 +197,9 @@ Regras sempre ativas:
 
 ## 9. Entrega
 
-- [ ] `git log` com commits por fase; `git log -p` sem segredos/state/kubeconfig
-- [ ] clone limpo do repo noutra pasta + seguir o README do zero (dev e prod) — **sem isto o máximo é 10**; fazê-lo no dev container e, pelo menos em `dev`, também fora dele
+- [x] `git log` com commits por fase; `git log -p` sem segredos/state/kubeconfig
+- [x] clone limpo do repo noutra pasta + seguir o README do zero no dev container (Compose, dev e prod) — **sem isto o máximo é 10**
+- [ ] o mesmo fora do dev container, pelo menos em `dev`
 - [ ] tag `v1.0` num commit antes do deadline + `git push --tags`
 - [ ] submeter URL + nome da tag no Classroom
 
