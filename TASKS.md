@@ -183,17 +183,17 @@ Regras sempre ativas:
 
 ## 8. README — 3 pts (9 secções)
 
-- [ ] 1. Application: o que é, diagrama dos componentes com portas e dependências, upstream URL + commit
-- [ ] 2. Prerequisites: ferramentas + versões (docker, terraform, minikube, kubectl, helm, trivy), com as duas opções: dev container ou ferramentas na máquina
-- [ ] 3. Build: comandos + versão Trivy + data
-- [ ] 4. Run locally: `cp .env.example .env`, `docker compose up -d --build`, URL
-- [ ] 5. Deploy: comandos exatos dev **e** prod, criar `.env` / `.tfvars` a partir dos `.example`, como aceder ao Gateway
+- [x] 1. Application: o que é, diagrama dos componentes com portas e dependências, upstream URL + commit
+- [x] 2. Prerequisites: ferramentas + versões (docker, terraform, minikube, kubectl, helm, trivy), com as duas opções: dev container ou ferramentas na máquina
+- [x] 3. Build: comandos + versão Trivy + data
+- [x] 4. Run locally: `cp .env.example .env`, `docker compose up -d --build`, URL
+- [x] 5. Deploy: comandos exatos dev **e** prod, criar `.env` / `.tfvars` a partir dos `.example`, como aceder ao Gateway
 - [x] 6. Verify: "It works when" em cada ambiente com evidência (secção 6 acima)
-- [ ] 7. Clean up: platform antes de cluster, por ambiente
-- [ ] 8. Design decisions: porquê de cada objeto e setting (probes, limits, NetworkPolicies, StatefulSet, Job de migrations, storageClassName, Secret vs ConfigMap), dev vs prod, cada alteração ao upstream (incluindo `src/.dockerignore`)
+- [x] 7. Clean up: platform antes de cluster, por ambiente
+- [x] 8. Design decisions: porquê de cada objeto e setting (probes, limits, NetworkPolicies, StatefulSet, Job de migrations, storageClassName, Secret vs ConfigMap), dev vs prod, cada alteração ao upstream (incluindo `src/.dockerignore`)
   - [x] **justificar os recursos** (pedido do formador): nodes/CPU/memória do cluster e requests/limits de api, frontend, db e Job, em dev e em prod; tabela com valor medido → valor escolhido → porquê
-  - [ ] referir que `/ready` não deteta a perda da DB na v8.4.0 (`CHECK_DB_ON_READY` é ignorado)
-- [ ] 9. AI usage: ferramenta, para quê, o que foi alterado no que deu (a partir de `docs/AI_USAGE.md`)
+  - [x] referir que `/ready` não deteta a perda da DB na v8.4.0 (`CHECK_DB_ON_READY` é ignorado)
+- [x] 9. AI usage: ferramenta, para quê, o que foi alterado no que deu (a partir de `docs/AI_USAGE.md`)
 
 ## 9. Entrega
 

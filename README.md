@@ -14,6 +14,7 @@ src/.dockerignore     shared .dockerignore
 api/Dockerfile
 frontend/Dockerfile
 scripts/load-image.sh minikube image load <image> into a profile
+scripts/fix-pod-network.sh  recreates the system Pods that started before Calico
 infra/cluster/        Terraform: the minikube cluster
 infra/platform/       Terraform: namespace, Envoy Gateway, images and the application
 chart/                own Helm chart of the application
@@ -22,7 +23,26 @@ docs/                 project and application briefs, AI usage log, screenshots
 
 ## 1. Application
 
-_TODO: what Unleash is, component diagram with ports and dependencies._
+[Unleash](https://github.com/Unleash/unleash) is a self-hosted feature flag platform. An admin logs in, creates feature flags in a project and turns them on or off in each environment. Other applications read the state of the flags through an SDK, so a feature can be turned on without a new deployment.
+
+```mermaid
+flowchart LR
+    browser["Browser or SDK"] -->|"HTTP 80"| gateway["Gateway<br/>(Envoy)"]
+    gateway -->|"/api /auth /logout<br/>/health /ready /invite"| api["api<br/>Node.js, port 4242"]
+    gateway -->|"all other paths"| frontend["frontend<br/>nginx, port 8080"]
+    api -->|"5432"| db[("db<br/>PostgreSQL, port 5432")]
+    job["migrations Job<br/>runs once"] -->|"5432"| db
+    db --- volume[("volume")]
+```
+
+| Component | What it does | Port | Depends on |
+|-----------|--------------|------|------------|
+| api | REST API and login. Built from `src/` | 4242 | db, with its tables created |
+| frontend | The UI: static files served by nginx. Built from `src/frontend/`. The browser, not nginx, calls the api | 8080 | nothing in Kubernetes; the api in Compose |
+| db | Projects, flags, users and sessions. Official PostgreSQL image | 5432 | its volume |
+| migrations Job | Creates and updates the tables, with the api image | none | db |
+
+The UI calls the api with relative paths, so both must have the same address. In Kubernetes the Gateway does that. In Compose there is no Gateway, and nginx sends the api paths to the api.
 
 Upstream: https://github.com/Unleash/unleash — tag `v8.4.0`, commit `57bd8f062cb0848efcf550ae84deacba3dd5a1cd`.
 
@@ -463,8 +483,6 @@ terraform -chdir=infra/cluster destroy -var-file=prod.tfvars
 
 ## 8. Design decisions
 
-_TODO: every Kubernetes object and setting, Secret vs configuration, dev vs prod._
-
 ### Base images
 
 All of them use Alpine to stay small, and a fixed tag so that every build starts from the same version.
@@ -533,6 +551,71 @@ Login works with 2 api replicas because sessions are stored in the database and 
 | Image tag from a hash of the source and the Dockerfile | A change in either gives a new tag, so Kubernetes rolls out the new image. Files that `src/.dockerignore` leaves out do not count. Both images share the source hash because the UI imports code from the backend |
 | `scripts/load-image.sh` | The nodes do not see the images of the local Docker. The script also checks that the image arrived, because `minikube image load` can fail without an error code |
 
+### Kubernetes objects
+
+| Object | Why |
+|--------|-----|
+| Namespace | Keeps the application apart from the rest of the cluster. The NetworkPolicies apply to all of it |
+| Deployments: api and frontend | They keep nothing on disk, so any Pod can be replaced by another, and the number of replicas can change |
+| StatefulSet: db | The Pod always has the same name and always gets the same volume back. This is why the flags are still there after the Pod is deleted |
+| `volumeClaimTemplates`, with `storageClassName` set | The volume is created with the StatefulSet. The class is written down, instead of using the default of the cluster, because another cluster may have a different one |
+| Headless Service: db | There is one Pod and nothing to balance. The name resolves directly to it |
+| Services: api and frontend | One fixed name for all the replicas. `ClusterIP`, so the only way in from outside is the Gateway |
+| Job: migrations | See [Helm chart](#helm-chart) |
+| GatewayClass, Gateway | The entry point, HTTP on port 80. The GatewayClass belongs to the whole cluster, so its name has the environment |
+| HTTPRoutes | Give the api and the UI the same address. The longest path wins, so `/api` goes to the api and the rest to the frontend. `/invite` is there because the UI uses it for sign-up links |
+
+### Probes
+
+| Container | Startup | Readiness | Liveness |
+|-----------|---------|-----------|----------|
+| api | `/health`, up to 3 minutes | `/ready` | `/health` |
+| frontend | none, nginx starts at once | `/` | `/` |
+| db | `pg_isready`, up to 2 minutes | `pg_isready` | `pg_isready` |
+
+- **Startup** gives time for a slow start. Without it, the liveness probe could restart a Pod that is only starting.
+- **Readiness** decides if the Pod receives requests, and **liveness** if it is restarted. Liveness allows more failures, because a restart is worse than a short wait.
+- The liveness probe of the api does not depend on the database. If it did, a database restart would also restart every api Pod, which fixes nothing.
+- **Known limit:** in v8.4.0, `/ready` does not notice that the database is gone. Unleash has a setting for it, `CHECK_DB_ON_READY`, but `src/src/lib/create-config.ts` never reads it: `Boolean(options.checkDbOnReady) ?? ...` always has a value. We did not change it, because the application runs in containers without that. The api connects again by itself when the database is back, as shown in [Verify](#6-verify).
+
+### Secret or configuration
+
+The rule: a value goes in the Secret if someone could use it to get in.
+
+| Where | Values | Why |
+|-------|--------|-----|
+| Secret | Database user and password, admin username and password | Give access to the data |
+| Secret | `UNLEASH_SECRET` | Signs the sessions: whoever has it could forge one. When it is not set, each replica may create its own and refuse the sessions of the other |
+| Secret | `INIT_FRONTEND_API_TOKENS`, `INIT_BACKEND_API_TOKENS` | API tokens: they can read the flags |
+| ConfigMap | Database host, port and name, `UNLEASH_URL` | Only addresses |
+| ConfigMap | `DATABASE_SSL=false` | The PostgreSQL container has no certificate. The traffic stays inside the cluster |
+| ConfigMap | `DATABASE_DISABLE_MIGRATION=true` | The Job runs the migrations, not each replica |
+| ConfigMap | `UNLEASH_FRONTEND_API_ORIGINS` | The default is `*`, any site. Here only the address of the application is allowed |
+
+The Job only receives the database user and password from the Secret, because it needs nothing else. `SECURE_HEADERS` is not set: it only sends the session cookie over HTTPS, and the Gateway uses HTTP, so login would stop working.
+
+Kubernetes Secrets are encoded, not encrypted, and the Terraform state also has these values in plain text. That is why the state is not committed.
+
+### Network
+
+| NetworkPolicy | What it allows |
+|---------------|----------------|
+| `unleash-default-deny` | Nothing enters the namespace. The other three open only what is needed |
+| `unleash-gateway-to-api`, `unleash-gateway-to-frontend` | The Envoy namespace to the api (4242) and to the frontend (8080) |
+| `unleash-api-and-migrations-to-db` | Only the api and the migrations Job to the database (5432). The frontend has no reason to reach it |
+
+Only incoming traffic is limited. Outgoing traffic is open, so DNS works without a rule.
+
+### Pod security
+
+| Setting | Why |
+|---------|-----|
+| `runAsNonRoot` and a numeric `runAsUser` (api 1000, frontend 101, db 70) | Kubernetes can only check that a user is not root when it is a number |
+| `allowPrivilegeEscalation: false`, all capabilities dropped, `RuntimeDefault` seccomp profile | Someone who takes over the process can do less. None of the containers needs more |
+| `automountServiceAccountToken: false` | The application does not call the Kubernetes API, so it does not get a token for it |
+| `topologySpreadConstraints` | Puts the replicas on different nodes when there is more than one. `ScheduleAnyway`, so that `dev`, with one node, also works |
+| `imagePullPolicy: IfNotPresent` | The api and frontend images only exist in the nodes. With `Always`, Kubernetes would look for them on the internet and fail |
+
 ### Helm chart
 
 The application is our own chart in `chart/`, deployed by Terraform with a `helm_release`. To check it without a cluster:
@@ -563,4 +646,21 @@ Each change is in its own commit.
 
 ## 9. AI usage
 
-_TODO: tool, what it was used for, what was changed._
+Tool: **Claude Code** (Claude Opus 5.5, and Claude Opus 5.6 from 2026-12-23). It was used in every stage. The full log, one entry per piece of work, is in [docs/AI_USAGE.md](docs/AI_USAGE.md).
+
+| Stage | What the AI did | What I decided or changed |
+|-------|-----------------|---------------------------|
+| Setup | Drafted the task list and the project rules from the briefs, explained the upstream code, wrote the dev container | Read the upstream files myself, added the answers of the trainer, chose Docker-in-Docker |
+| Images | Corrected the api Dockerfile, wrote the frontend one, ran the Trivy scans | Wrote the first draft of the api Dockerfile, chose to extend the upstream `.dockerignore` instead of adding a file, had the comments cut |
+| Compose | Wrote and tested `compose.yaml` and `.env.example` | Checked with the brief what Compose is for |
+| Cluster and platform | Wrote and tested the Terraform code and the scripts | Asked for one part at a time and an explanation of each, kept the `.tfvars` files next to the code, asked for a check against the brief before committing |
+| Helm chart | Wrote and tested the chart | Opened the application in my browser and logged in |
+| Environments and evidence | Ran `dev` and `prod`, measured the resources, collected the evidence | Asked how the state and the workspaces work |
+| README | Wrote most of the text | Asked for the explanations that it is based on |
+
+Mistakes of the AI that testing or review found, all corrected:
+
+- The migrations Job never reached the database, because `pg_isready` fails when the user has no name in the image.
+- Changes in the chart files were not deployed, because Terraform does not see them. The `chartHash` value fixes it.
+- The first load test was not valid: many requests were rejected by the rate limits of Unleash. It was repeated.
+- It said that the `kubernetes_version` variable was not used, but it was.
