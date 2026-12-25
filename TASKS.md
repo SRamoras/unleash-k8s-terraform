@@ -175,11 +175,11 @@ Regras sempre ativas:
 
 ## 7. Regras Terraform (checklist final, ambos os diretórios)
 
-- [ ] nada hard-coded; todas as variáveis com `description` + `type`
-- [ ] segredos `sensitive = true`, **sem default**, em `.tfvars` não commitados + `.example`
-- [ ] versões fixas: Terraform, providers, Envoy Gateway chart, imagens base, postgres
-- [ ] `.terraform.lock.hcl` commitado; nenhum state no git
-- [ ] `terraform fmt -check -recursive` e `terraform validate` OK
+- [x] nada hard-coded; todas as variáveis com `description` + `type`
+- [x] segredos `sensitive = true`, **sem default**, em `.tfvars` não commitados + `.example`
+- [x] versões fixas: Terraform, providers, Envoy Gateway chart, imagens base, postgres
+- [x] `.terraform.lock.hcl` commitado; nenhum state no git
+- [x] `terraform fmt -check -recursive` e `terraform validate` OK
 
 ## 8. README — 3 pts (9 secções)
 
