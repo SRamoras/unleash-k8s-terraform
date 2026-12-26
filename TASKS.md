@@ -199,7 +199,7 @@ Regras sempre ativas:
 
 - [x] `git log` com commits por fase; `git log -p` sem segredos/state/kubeconfig
 - [x] clone limpo do repo noutra pasta + seguir o README do zero no dev container (Compose, dev e prod) — **sem isto o máximo é 10**
-- [ ] o mesmo fora do dev container, pelo menos em `dev`
+- [x] o mesmo fora do dev container, em `dev` (macOS: Compose, deploy, verificação com `port-forward` e destroy; `minikube tunnel` e `prod` não testados fora do contentor)
 - [ ] tag `v1.0` num commit antes do deadline + `git push --tags`
 - [ ] submeter URL + nome da tag no Classroom
 

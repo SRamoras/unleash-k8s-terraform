@@ -499,7 +499,8 @@ All of them use Alpine to stay small, and a fixed tag so that every build starts
 |---------|-----|
 | `cni = "calico"` | The default CNI accepts NetworkPolicies but does not enforce them |
 | `storage-provisioner-rancher`, without `default-storageclass` | `local-path` must be the only default StorageClass, or the PVC of the database could go to the wrong one. The `standard` class also exists, but it is not a default |
-| `storage-provisioner` | minikube always turns it on. It is declared so that `terraform plan` shows no change after an apply |
+| `storage-provisioner` | minikube always turns it on. It is declared so that `terraform plan` does not show it as a change after an apply |
+| `default-storageclass` in a second plan | On macOS, outside the dev container, minikube turned this addon on in every cluster we created, so the next `terraform plan` in `infra/cluster` shows 1 change that turns it off. It is harmless: `local-path` was still the only default. Applying again removes the change |
 | `kubernetes_version` | Without it the provider uses `stable`, which changes with time. It is also set on the cluster itself, so Terraform keeps it in the state and a new version creates the cluster again |
 | `metrics-server` | Needed by `kubectl top`, used to choose requests and limits |
 | `scripts/fix-pod-network.sh` | CoreDNS and other system pods can start before Calico is ready. They then get an address from another network and cluster DNS does not answer. Terraform runs this script after it creates the cluster: it waits for Calico and recreates those pods |
